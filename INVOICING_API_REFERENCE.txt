@@ -1,0 +1,1142 @@
+=====================================================================
+INVOICING & QUOTATION MANAGEMENT MODULE (Module #43)
+Comprehensive API Reference Documentation
+=====================================================================
+
+OVERVIEW
+--------
+The Invoicing & Quotation Management module provides complete functionality for:
+- Quotation creation and management
+- Invoice generation and workflow
+- Payment tracking and recording
+- Automated payment reminders
+- CRM integration (Xero, Zoho, QuickBooks)
+- Invoice templates
+- Financial reporting and analytics
+
+Base URL: https://api.ifscms.com/api/v1/invoicing
+All endpoints require JWT authentication via Authorization header
+
+AUTHENTICATION
+--------------
+All requests must include:
+Header: Authorization: Bearer {access_token}
+
+Tokens obtained from: POST /api/v1/auth/token
+
+ROLE-BASED ACCESS CONTROL
+-------------------------
+Endpoint access is controlled by user role:
+- Admin: Full access to all endpoints
+- Partner: Can approve invoices/quotations, manage templates, view reports
+- Manager: Can submit, review, and manage invoices/quotations
+- Senior Associate: Can create and manage invoices/quotations
+- Associate: Can create invoices/quotations
+- Support Staff: View-only access to reports
+
+
+================================================================================
+QUOTATION MANAGEMENT ENDPOINTS
+================================================================================
+
+1. CREATE QUOTATION
+   POST /quotations
+   
+   Description: Create a new quotation in DRAFT status
+   Required Role: Partner, Manager, Senior Associate, Associate
+   
+   Request Body:
+   {
+     "engagement_id": 123,
+     "client_id": 456,
+     "description": "Audit Services for 2025",
+     "line_items": [
+       {
+         "description": "Audit Planning",
+         "quantity": 40,
+         "unit": "hours",
+         "unit_price": 150.00,
+         "taxable": true,
+         "notes": "Optional notes"
+       }
+     ],
+     "terms_and_conditions": "Optional T&C",
+     "notes": "Optional notes",
+     "currency": "USD",
+     "payment_terms": "NET30",
+     "tax_percentage": 10.0,
+     "discount_percentage": 0.0,
+     "expiry_date": "2025-02-28"
+   }
+   
+   Response (200):
+   {
+     "id": 1,
+     "quotation_number": "QT-2025-0001",
+     "engagement_id": 123,
+     "client_id": 456,
+     "status": "DRAFT",
+     "subtotal": 6000.00,
+     "tax_amount": 600.00,
+     "discount_amount": 0.00,
+     "total_amount": 6600.00,
+     "created_at": "2025-01-27T10:00:00Z",
+     "created_by_user_id": 789
+   }
+   
+   Error Responses:
+   - 404: Engagement or Client not found
+   - 401: Unauthorized
+   - 403: Insufficient permissions
+
+
+2. LIST QUOTATIONS
+   GET /quotations
+   
+   Description: List all quotations with optional filtering
+   Required Role: Partner, Manager, Senior Associate, Associate, Support Staff
+   
+   Query Parameters:
+   - skip (int, default=0): Number of records to skip for pagination
+   - limit (int, default=10, max=100): Number of records to return
+   - status (string, optional): Filter by status (DRAFT, SUBMITTED, REVIEWED, APPROVED, SENT, ACCEPTED, REJECTED, CONVERTED_TO_INVOICE, EXPIRED)
+   - client_id (int, optional): Filter by client
+   - engagement_id (int, optional): Filter by engagement
+   
+   Example:
+   GET /quotations?status=APPROVED&client_id=456&limit=25
+   
+   Response (200):
+   [
+     {
+       "id": 1,
+       "quotation_number": "QT-2025-0001",
+       "status": "APPROVED",
+       "total_amount": 6600.00,
+       ...
+     }
+   ]
+   
+   Error Responses:
+   - 401: Unauthorized
+
+
+3. GET QUOTATION DETAILS
+   GET /quotations/{quotation_id}
+   
+   Description: Get detailed quotation information including line items and attachments
+   Required Role: Partner, Manager, Senior Associate, Associate, Support Staff
+   
+   Path Parameters:
+   - quotation_id (int): Quotation ID
+   
+   Response (200):
+   {
+     "id": 1,
+     "quotation_number": "QT-2025-0001",
+     "engagement_id": 123,
+     "client_id": 456,
+     "status": "APPROVED",
+     "line_items": [
+       {
+         "id": 1,
+         "description": "Audit Planning",
+         "quantity": 40,
+         "unit": "hours",
+         "unit_price": 150.00,
+         "line_total": 6000.00
+       }
+     ],
+     "attachments": [
+       {
+         "id": 1,
+         "file_name": "scope.pdf",
+         "file_url": "https://..."
+       }
+     ],
+     "total_amount": 6600.00,
+     "created_by_user": { "email": "user@example.com", ... }
+   }
+   
+   Error Responses:
+   - 404: Quotation not found
+   - 401: Unauthorized
+
+
+4. UPDATE QUOTATION
+   PUT /quotations/{quotation_id}
+   
+   Description: Update quotation (only in DRAFT status)
+   Required Role: Creator or Admin
+   
+   Path Parameters:
+   - quotation_id (int): Quotation ID
+   
+   Request Body (all fields optional):
+   {
+     "description": "Updated description",
+     "line_items": [...],
+     "currency": "EUR",
+     "tax_percentage": 15.0,
+     "expiry_date": "2025-03-15"
+   }
+   
+   Response (200): Updated quotation object
+   
+   Error Responses:
+   - 404: Quotation not found
+   - 400: Quotation not in DRAFT status
+   - 403: Only creator can edit
+   - 401: Unauthorized
+
+
+5. QUOTATION ACTIONS (Workflow)
+   POST /quotations/{quotation_id}/actions
+   
+   Description: Execute workflow actions on quotation
+   Required Role: Varies by action
+   
+   Path Parameters:
+   - quotation_id (int): Quotation ID
+   
+   Request Body:
+   {
+     "action": "submit" | "review" | "approve" | "reject" | "send" | "convert_to_invoice",
+     "reason": "Optional rejection reason",
+     "notes": "Optional notes"
+   }
+   
+   ACTION: "submit"
+   - Description: Submit quotation for review
+   - Allowed Status: DRAFT
+   - Required Role: Creator or Admin
+   - Effect: status → SUBMITTED, submission_date set
+   
+   ACTION: "review"
+   - Description: Review submitted quotation
+   - Allowed Status: SUBMITTED
+   - Required Role: Admin or Manager
+   - Effect: status → REVIEWED, reviewed_by_user_id set, review_date set
+   
+   ACTION: "approve"
+   - Description: Approve reviewed quotation
+   - Allowed Status: REVIEWED
+   - Required Role: Partner
+   - Effect: status → APPROVED, approved_by_user_id set, approval_date set
+   
+   ACTION: "reject"
+   - Description: Reject quotation
+   - Allowed Status: SUBMITTED, REVIEWED
+   - Required Role: Admin, Manager, Partner
+   - Effect: status → REJECTED
+   
+   ACTION: "send"
+   - Description: Send approved quotation to client
+   - Allowed Status: APPROVED
+   - Required Role: Partner, Manager, Admin
+   - Effect: status → SENT, sent_date set
+   
+   ACTION: "convert_to_invoice"
+   - Description: Create invoice from approved quotation
+   - Allowed Status: APPROVED
+   - Required Role: Any authenticated user
+   - Effect: status → CONVERTED_TO_INVOICE, creates new Invoice with copied line items
+   
+   Response (200):
+   {
+     "message": "Quotation action 'submit' completed",
+     "quotation_id": 1,
+     "new_status": "SUBMITTED"
+   }
+   
+   Error Responses:
+   - 404: Quotation not found
+   - 400: Invalid status transition
+   - 403: Insufficient permissions
+   - 401: Unauthorized
+
+
+6. ADD QUOTATION ATTACHMENT
+   POST /quotations/{quotation_id}/attachments
+   
+   Description: Attach file to quotation (scope, technical specs, etc.)
+   Required Role: Partner, Manager, Senior Associate, Associate
+   
+   Path Parameters:
+   - quotation_id (int): Quotation ID
+   
+   Request (multipart/form-data):
+   - file: File to upload (required)
+   - description: Optional file description
+   
+   Response (200):
+   {
+     "id": 1,
+     "file_name": "scope.pdf",
+     "file_type": "application/pdf",
+     "file_size": 245872,
+     "file_url": "https://api.ifscms.com/uploads/quotations/1/scope.pdf",
+     "uploaded_at": "2025-01-27T10:00:00Z"
+   }
+   
+   Error Responses:
+   - 404: Quotation not found
+   - 401: Unauthorized
+
+
+================================================================================
+INVOICE MANAGEMENT ENDPOINTS
+================================================================================
+
+7. CREATE INVOICE
+   POST /invoices
+   
+   Description: Create a new invoice in DRAFT status
+   Required Role: Partner, Manager, Senior Associate, Associate
+   
+   Request Body:
+   {
+     "engagement_id": 123,
+     "client_id": 456,
+     "quotation_id": null,
+     "invoice_date": "2025-01-27",
+     "description": "Audit Services Invoice",
+     "line_items": [
+       {
+         "description": "Audit Planning",
+         "quantity": 40,
+         "unit": "hours",
+         "unit_price": 150.00,
+         "taxable": true,
+         "engagement_item_id": null,
+         "notes": "Optional notes"
+       }
+     ],
+     "terms_and_conditions": "Optional T&C",
+     "notes": "Optional notes",
+     "currency": "USD",
+     "payment_terms": "NET30",
+     "due_date": null,
+     "tax_percentage": 10.0,
+     "discount_percentage": 5.0
+   }
+   
+   Notes:
+   - If due_date not provided, calculated as: invoice_date + payment_terms days
+   - NET15 = 15 days, NET30 = 30 days, NET45 = 45 days (default)
+   - Line items can link to engagement items via engagement_item_id
+   
+   Response (200):
+   {
+     "id": 1,
+     "invoice_number": "INV-2025-0001",
+     "engagement_id": 123,
+     "client_id": 456,
+     "status": "DRAFT",
+     "subtotal": 6000.00,
+     "tax_amount": 600.00,
+     "discount_amount": 300.00,
+     "total_amount": 6300.00,
+     "amount_paid": 0.00,
+     "amount_due": 6300.00,
+     "invoice_date": "2025-01-27",
+     "due_date": "2025-02-26",
+     "created_at": "2025-01-27T10:00:00Z"
+   }
+   
+   Error Responses:
+   - 404: Engagement or Client not found
+   - 401: Unauthorized
+   - 403: Insufficient permissions
+
+
+8. LIST INVOICES
+   GET /invoices
+   
+   Description: List all invoices with optional filtering
+   Required Role: Partner, Manager, Senior Associate, Associate, Support Staff, Admin
+   
+   Query Parameters:
+   - skip (int, default=0): Pagination offset
+   - limit (int, default=10, max=100): Records per page
+   - status (string, optional): Filter by status
+   - client_id (int, optional): Filter by client
+   - engagement_id (int, optional): Filter by engagement
+   
+   Status Values:
+   DRAFT, SUBMITTED, REVIEWED, APPROVED, SENT, PARTIALLY_PAID, PAID, OVERDUE, CANCELLED, WRITTEN_OFF
+   
+   Response (200): Array of invoice objects
+
+
+9. GET INVOICE DETAILS
+   GET /invoices/{invoice_id}
+   
+   Description: Get complete invoice information with all related data
+   Required Role: All authenticated users
+   
+   Response (200):
+   {
+     "id": 1,
+     "invoice_number": "INV-2025-0001",
+     "engagement_id": 123,
+     "client_id": 456,
+     "quotation_id": null,
+     "status": "APPROVED",
+     "line_items": [
+       {
+         "id": 1,
+         "description": "Audit Planning",
+         "quantity": 40,
+         "unit_price": 150.00,
+         "line_total": 6000.00
+       }
+     ],
+     "payments": [
+       {
+         "id": 1,
+         "amount": 3150.00,
+         "payment_date": "2025-01-28",
+         "payment_method": "BANK_TRANSFER"
+       }
+     ],
+     "reminders": [
+       {
+         "id": 1,
+         "reminder_type": "OVERDUE",
+         "scheduled_date": "2025-02-27",
+         "is_sent": false
+       }
+     ],
+     "attachments": [
+       {
+         "id": 1,
+         "file_name": "invoice_backup.pdf",
+         "file_url": "https://..."
+       }
+     ],
+     "total_amount": 6300.00,
+     "amount_paid": 3150.00,
+     "amount_due": 3150.00,
+     "first_payment_date": "2025-01-28",
+     "last_payment_date": "2025-01-28"
+   }
+   
+   Error Responses:
+   - 404: Invoice not found
+   - 401: Unauthorized
+
+
+10. UPDATE INVOICE
+    PUT /invoices/{invoice_id}
+    
+    Description: Update invoice (only in DRAFT status)
+    Required Role: Creator or Admin
+    
+    Path Parameters:
+    - invoice_id (int): Invoice ID
+    
+    Request Body (all fields optional):
+    {
+      "description": "Updated description",
+      "line_items": [...],
+      "currency": "EUR",
+      "tax_percentage": 15.0,
+      "due_date": "2025-03-15"
+    }
+    
+    Response (200): Updated invoice object
+    
+    Error Responses:
+    - 404: Invoice not found
+    - 400: Invoice not in DRAFT status
+    - 403: Only creator can edit
+    - 401: Unauthorized
+
+
+11. INVOICE ACTIONS (Workflow)
+    POST /invoices/{invoice_id}/actions
+    
+    Description: Execute workflow actions on invoice
+    
+    Request Body:
+    {
+      "action": "submit" | "review" | "approve" | "reject" | "send",
+      "reason": "Optional reason",
+      "notes": "Optional notes"
+    }
+    
+    ACTION: "submit"
+    - Effect: DRAFT → SUBMITTED
+    - Required Role: Creator or Admin
+    
+    ACTION: "review"
+    - Effect: SUBMITTED → REVIEWED
+    - Required Role: Admin or Manager
+    
+    ACTION: "approve"
+    - Effect: REVIEWED → APPROVED
+    - Required Role: Partner
+    
+    ACTION: "reject"
+    - Effect: SUBMITTED/REVIEWED → DRAFT (for editing)
+    - Required Role: Admin, Manager, Partner
+    
+    ACTION: "send"
+    - Effect: APPROVED → SENT
+    - Required Role: Partner, Manager, Admin
+    
+    Response (200):
+    {
+      "message": "Invoice action 'submit' completed",
+      "invoice_id": 1,
+      "new_status": "SUBMITTED"
+    }
+    
+    Error Responses:
+    - 404: Invoice not found
+    - 400: Invalid status transition
+    - 403: Insufficient permissions
+    - 401: Unauthorized
+
+
+================================================================================
+PAYMENT MANAGEMENT ENDPOINTS
+================================================================================
+
+12. RECORD PAYMENT
+    POST /invoices/{invoice_id}/payments
+    
+    Description: Record payment against invoice
+    Required Role: Partner, Manager, Admin
+    
+    Path Parameters:
+    - invoice_id (int): Invoice ID
+    
+    Request Body:
+    {
+      "amount": 3150.00,
+      "payment_date": "2025-01-28",
+      "payment_method": "BANK_TRANSFER" | "CHEQUE" | "CASH" | "CREDIT_CARD" | "ONLINE",
+      "reference": "TXN-001-REF",
+      "notes": "Optional payment notes"
+    }
+    
+    Notes:
+    - Payment amount cannot exceed amount_due
+    - Multiple payments can be recorded against single invoice
+    - Invoice status automatically updated:
+      * PARTIALLY_PAID if amount_paid > 0 and amount_due > 0
+      * PAID if amount_due <= 0
+    - first_payment_date and last_payment_date tracked automatically
+    
+    Response (200):
+    {
+      "id": 1,
+      "invoice_id": 1,
+      "amount": 3150.00,
+      "payment_date": "2025-01-28",
+      "payment_method": "BANK_TRANSFER",
+      "reference": "TXN-001-REF",
+      "recorded_by_user_id": 789,
+      "recorded_at": "2025-01-27T10:00:00Z"
+    }
+    
+    Error Responses:
+    - 404: Invoice not found
+    - 400: Payment amount exceeds amount due
+    - 401: Unauthorized
+    - 403: Insufficient permissions
+
+
+13. LIST INVOICE PAYMENTS
+    GET /invoices/{invoice_id}/payments
+    
+    Description: Get all payments recorded against invoice
+    Required Role: All authenticated users
+    
+    Path Parameters:
+    - invoice_id (int): Invoice ID
+    
+    Response (200):
+    [
+      {
+        "id": 1,
+        "amount": 3150.00,
+        "payment_date": "2025-01-28",
+        "payment_method": "BANK_TRANSFER",
+        "reference": "TXN-001-REF",
+        "recorded_by_user": { "email": "user@example.com", ... },
+        "notes": "Optional notes"
+      }
+    ]
+    
+    Error Responses:
+    - 404: Invoice not found
+    - 401: Unauthorized
+
+
+================================================================================
+INVOICE REMINDER ENDPOINTS
+================================================================================
+
+14. CREATE INVOICE REMINDER
+    POST /invoices/{invoice_id}/reminders
+    
+    Description: Create automated payment reminder for invoice
+    Required Role: Partner, Manager, Admin
+    
+    Path Parameters:
+    - invoice_id (int): Invoice ID
+    
+    Request Body:
+    {
+      "reminder_type": "OVERDUE" | "DUE_SOON" | "CUSTOM",
+      "scheduled_date": "2025-02-27",
+      "subject": "Payment Reminder - Invoice INV-2025-0001",
+      "message": "Please pay your outstanding invoice...",
+      "sent_to_emails": ["client@example.com", "contact@example.com"],
+      "notes": "Optional internal notes"
+    }
+    
+    Notes:
+    - Reminder automatically sent to specified email addresses
+    - Delivery status tracked (PENDING, SENT, FAILED, BOUNCED)
+    - Reminder number auto-incremented per invoice
+    
+    Response (200):
+    {
+      "id": 1,
+      "invoice_id": 1,
+      "reminder_number": 1,
+      "reminder_type": "OVERDUE",
+      "scheduled_date": "2025-02-27",
+      "subject": "Payment Reminder - Invoice INV-2025-0001",
+      "is_sent": false,
+      "delivery_status": "PENDING",
+      "sent_at": null,
+      "sent_to_emails": ["client@example.com"],
+      "created_at": "2025-01-27T10:00:00Z"
+    }
+    
+    Error Responses:
+    - 404: Invoice not found
+    - 401: Unauthorized
+    - 403: Insufficient permissions
+
+
+15. LIST INVOICE REMINDERS
+    GET /invoices/{invoice_id}/reminders
+    
+    Description: Get all reminders for invoice
+    Required Role: All authenticated users
+    
+    Response (200): Array of reminder objects
+
+
+================================================================================
+INVOICE TEMPLATE ENDPOINTS
+================================================================================
+
+16. CREATE INVOICE TEMPLATE
+    POST /templates
+    
+    Description: Create reusable invoice template with branding
+    Required Role: Partner, Manager, Admin
+    
+    Request Body:
+    {
+      "name": "Standard Audit Invoice",
+      "description": "Default template for audit invoices",
+      "is_default": true,
+      "header_html": "<div class='header'><h1>Invoice</h1></div>",
+      "footer_html": "<div class='footer'><p>Thank you for your business</p></div>",
+      "terms_and_conditions": "Payment due within 30 days. Late payments subject to 1.5% monthly interest.",
+      "payment_instructions": "Bank: XYZ Bank\nAccount: 123456789\nSWIFT: XYZUUS33",
+      "currency": "USD",
+      "tax_percentage": 10.0
+    }
+    
+    Notes:
+    - is_default=true automatically unsets other default templates
+    - HTML fields support custom branding and formatting
+    - Settings apply to new invoices using this template
+    
+    Response (200):
+    {
+      "id": 1,
+      "name": "Standard Audit Invoice",
+      "is_default": true,
+      "currency": "USD",
+      "tax_percentage": 10.0,
+      "created_by_user_id": 789,
+      "created_at": "2025-01-27T10:00:00Z"
+    }
+    
+    Error Responses:
+    - 401: Unauthorized
+    - 403: Insufficient permissions
+
+
+17. LIST INVOICE TEMPLATES
+    GET /templates
+    
+    Description: List all invoice templates
+    Required Role: All authenticated users
+    
+    Response (200): Array of template objects
+
+
+18. GET INVOICE TEMPLATE
+    GET /templates/{template_id}
+    
+    Description: Get template details
+    Required Role: All authenticated users
+    
+    Response (200): Complete template object with all HTML/terms
+
+
+================================================================================
+FILE ATTACHMENT ENDPOINTS
+================================================================================
+
+19. ADD INVOICE ATTACHMENT
+    POST /invoices/{invoice_id}/attachments
+    
+    Description: Attach supporting documents to invoice (receipts, tax docs, etc.)
+    Required Role: All authenticated users
+    
+    Path Parameters:
+    - invoice_id (int): Invoice ID
+    
+    Request (multipart/form-data):
+    - file: File to upload (required)
+    - description: Optional description
+    
+    Response (200):
+    {
+      "id": 1,
+      "file_name": "receipt.pdf",
+      "file_type": "application/pdf",
+      "file_size": 245872,
+      "file_url": "https://api.ifscms.com/uploads/invoices/1/receipt.pdf",
+      "uploaded_by_user_id": 789,
+      "uploaded_at": "2025-01-27T10:00:00Z",
+      "description": "Original receipt"
+    }
+    
+    Error Responses:
+    - 404: Invoice not found
+    - 401: Unauthorized
+
+
+================================================================================
+CRM INTEGRATION ENDPOINTS
+================================================================================
+
+20. CREATE CRM INTEGRATION
+    POST /crm/integrations
+    
+    Description: Configure integration with CRM system (Xero, Zoho, QuickBooks)
+    Required Role: Admin
+    
+    Request Body:
+    {
+      "provider": "XERO" | "ZOHO" | "QUICKBOOKS" | "CUSTOM",
+      "api_key": "xero_api_key_here",
+      "api_secret": "xero_api_secret_here",
+      "oauth_token": "oauth_token_here",
+      "oauth_refresh_token": "refresh_token_here",
+      "is_active": true,
+      "auto_sync": true,
+      "sync_invoices": true,
+      "sync_payments": true,
+      "sync_customers": true
+    }
+    
+    Provider-Specific Notes:
+    
+    XERO:
+    - Requires: oauth_token, oauth_refresh_token
+    - Supports: Invoice sync, Payment sync, Customer sync
+    - Auto-sync: Creates/updates invoices in Xero when marked SENT
+    
+    ZOHO:
+    - Requires: api_key, oauth_token
+    - Supports: Invoice sync, Payment sync
+    - Auto-sync: Creates/updates in Zoho Books
+    
+    QUICKBOOKS:
+    - Requires: api_key, oauth_token
+    - Supports: Invoice sync, Customer sync
+    
+    CUSTOM:
+    - Requires: api_key, api_secret
+    - Custom webhook implementation
+    
+    Response (200):
+    {
+      "id": 1,
+      "provider": "XERO",
+      "is_active": true,
+      "auto_sync": true,
+      "sync_invoices": true,
+      "sync_payments": true,
+      "last_sync_date": null,
+      "last_sync_status": "PENDING",
+      "created_by_user_id": 789,
+      "created_at": "2025-01-27T10:00:00Z"
+    }
+    
+    Error Responses:
+    - 401: Unauthorized
+    - 403: Admin access required
+
+
+21. LIST CRM INTEGRATIONS
+    GET /crm/integrations
+    
+    Description: List all configured CRM integrations
+    Required Role: Admin, Partner, Manager
+    
+    Response (200): Array of integration configurations
+
+
+22. UPDATE CRM INTEGRATION
+    PUT /crm/integrations/{integration_id}
+    
+    Description: Update CRM integration settings
+    Required Role: Admin
+    
+    Path Parameters:
+    - integration_id (int): Integration ID
+    
+    Request Body (all fields optional):
+    {
+      "is_active": false,
+      "auto_sync": false,
+      "sync_invoices": true,
+      "sync_payments": true,
+      "api_key": "new_api_key"
+    }
+    
+    Response (200): Updated integration object
+
+
+================================================================================
+REPORTING & ANALYTICS ENDPOINTS
+================================================================================
+
+23. INVOICE STATISTICS
+    GET /reports/invoice-stats
+    
+    Description: Get overall invoice statistics and KPIs
+    Required Role: Partner, Manager, Admin
+    
+    Response (200):
+    {
+      "total_invoices": 45,
+      "total_revenue": 450000.00,
+      "paid_invoices": 35,
+      "paid_amount": 375000.00,
+      "pending_invoices": 8,
+      "pending_amount": 65000.00,
+      "overdue_invoices": 2,
+      "overdue_amount": 10000.00,
+      "average_days_to_payment": 24.5,
+      "invoice_acceptance_rate": 87.5
+    }
+    
+    Metrics Explained:
+    - total_invoices: Total invoices in system
+    - total_revenue: Sum of all invoice totals
+    - paid_invoices: Invoices with status = PAID
+    - pending_invoices: Invoices awaiting payment
+    - overdue_invoices: Invoices past due date with amount due > 0
+    - average_days_to_payment: Average days from invoice to full payment
+    - invoice_acceptance_rate: Percentage of quotations converted to invoices
+
+
+24. CLIENT REVENUE REPORT
+    GET /reports/client-revenue
+    
+    Description: Revenue breakdown by client
+    Required Role: Partner, Manager, Admin
+    
+    Response (200):
+    [
+      {
+        "client_id": 456,
+        "client_name": "ABC Corporation",
+        "total_invoices": 5,
+        "total_revenue": 50000.00,
+        "average_invoice_value": 10000.00,
+        "last_invoice_date": "2025-01-27"
+      },
+      {
+        "client_id": 789,
+        "client_name": "XYZ Inc.",
+        "total_invoices": 3,
+        "total_revenue": 45000.00,
+        "average_invoice_value": 15000.00,
+        "last_invoice_date": "2025-01-20"
+      }
+    ]
+    
+    Notes:
+    - Results sorted by total_revenue (highest first)
+    - Useful for identifying top clients by revenue
+
+
+25. QUOTATION ACCEPTANCE RATE
+    GET /reports/quotation-acceptance
+    
+    Description: Quotation conversion and acceptance metrics
+    Required Role: Partner, Manager, Admin
+    
+    Response (200):
+    {
+      "total_quotations": 25,
+      "accepted_quotations": 18,
+      "rejected_quotations": 3,
+      "acceptance_rate": 72.0,
+      "average_time_to_decision": 5.2
+    }
+    
+    Metrics Explained:
+    - acceptance_rate: Percentage of quotations converted to invoices
+    - Useful for tracking sales effectiveness
+    - Helps identify issues in quotation process
+
+
+26. INVOICE AGEING REPORT
+    GET /reports/invoice-ageing
+    
+    Description: Aged debt report - invoices grouped by days outstanding
+    Required Role: Partner, Manager, Admin
+    
+    Response (200):
+    {
+      "current": 25000.00,
+      "thirty_to_sixty": 15000.00,
+      "sixty_to_ninety": 8000.00,
+      "over_ninety": 2000.00,
+      "total_outstanding": 50000.00
+    }
+    
+    Ageing Categories:
+    - current: 0-30 days past invoice date (normal)
+    - thirty_to_sixty: 31-60 days (concerning)
+    - sixty_to_ninety: 61-90 days (problematic)
+    - over_ninety: 90+ days (critical)
+    
+    Notes:
+    - Only includes invoices with amount_due > 0
+    - Essential for cash flow management
+    - Helps identify payment delays
+
+
+================================================================================
+STATUS VALUES & TRANSITIONS
+================================================================================
+
+QUOTATION STATUSES:
+- DRAFT: Initial state, editable
+- SUBMITTED: Submitted for review by creator
+- REVIEWED: Reviewed by manager/admin
+- APPROVED: Approved by partner
+- REJECTED: Rejected during review
+- SENT: Sent to client
+- ACCEPTED: Client accepted quotation (manual update)
+- CONVERTED_TO_INVOICE: Quotation converted to invoice
+- EXPIRED: Quotation past expiry date
+
+QUOTATION WORKFLOW:
+DRAFT → SUBMITTED → REVIEWED → APPROVED → SENT
+                                       ↓
+                          CONVERTED_TO_INVOICE
+
+Alternative paths:
+- Any status → REJECTED
+- APPROVED → CONVERTED_TO_INVOICE (creates new invoice)
+
+
+INVOICE STATUSES:
+- DRAFT: Initial state, editable
+- SUBMITTED: Submitted for review
+- REVIEWED: Reviewed by manager/admin
+- APPROVED: Approved by partner
+- REJECTED: Rejected (returns to DRAFT)
+- SENT: Sent to client
+- PARTIALLY_PAID: Payment received (< total)
+- PAID: Full payment received
+- OVERDUE: Past due date with amount due > 0
+- CANCELLED: Invoice cancelled
+- WRITTEN_OFF: Invoice written off
+
+INVOICE WORKFLOW:
+DRAFT → SUBMITTED → REVIEWED → APPROVED → SENT
+                                       ↓
+                            PARTIALLY_PAID → PAID
+                                    ↓
+                                 OVERDUE
+
+
+PAYMENT METHODS:
+- BANK_TRANSFER: Electronic bank transfer
+- CHEQUE: Check payment
+- CASH: Cash payment
+- CREDIT_CARD: Credit card payment
+- ONLINE: Online payment gateway
+
+
+================================================================================
+ERROR CODES & HANDLING
+================================================================================
+
+HTTP Status Codes Used:
+
+200 OK
+- Request successful, operation completed
+
+201 Created
+- Resource successfully created
+
+400 Bad Request
+- Invalid request body
+- Status transition not allowed
+- Payment amount exceeds amount due
+- Missing required fields
+
+401 Unauthorized
+- Missing or invalid authentication token
+- Token expired
+
+403 Forbidden
+- User role lacks required permissions
+- Admin access required for certain operations
+
+404 Not Found
+- Resource (Invoice, Quotation, etc.) not found
+- Engagement or Client not found
+
+500 Internal Server Error
+- Server-side processing error
+
+
+RESPONSE STRUCTURE (Errors):
+{
+  "detail": "Error description message"
+}
+
+Example:
+{
+  "detail": "Invoice not found"
+}
+
+
+================================================================================
+RATE LIMITING & QUOTAS
+================================================================================
+
+Current Limits (Per Authenticated User):
+- GET requests: 1000 per minute
+- POST requests: 100 per minute
+- PUT requests: 100 per minute
+- File uploads: 100 MB per file, 1 GB per day
+
+Contact support for higher quotas.
+
+
+================================================================================
+BEST PRACTICES
+================================================================================
+
+1. QUOTATION WORKFLOW
+   - Always set appropriate expiry dates
+   - Attach scope documents for clarity
+   - Use templates for consistent formatting
+   - Include detailed line items with units
+   - Set accurate tax and discount percentages
+
+2. INVOICE MANAGEMENT
+   - Use quotation IDs to link to original quotes
+   - Link line items to engagement items when possible
+   - Set accurate due dates (typically NET30, NET15, or NET45)
+   - Attach supporting documentation for audit trail
+   - Set reminders for invoices approaching due date
+
+3. PAYMENT TRACKING
+   - Record payments promptly with clear references
+   - Include transaction reference numbers
+   - Track payment methods for reconciliation
+   - Monitor aging report for overdue invoices
+   - Follow up with clients on outstanding amounts
+
+4. CRM INTEGRATION
+   - Configure integration before enabling auto-sync
+   - Test sync with sample invoice before full deployment
+   - Monitor sync status and error logs
+   - Ensure credentials are kept secure
+   - Regularly reconcile system vs. CRM data
+
+5. REPORTING
+   - Review ageing report monthly
+   - Monitor client revenue trends
+   - Track quotation acceptance rate
+   - Use statistics for business planning
+   - Export reports for executive dashboard
+
+
+================================================================================
+WEBHOOKS & ASYNC OPERATIONS
+================================================================================
+
+Async Background Tasks:
+- Invoice reminder emails: Sent asynchronously after creation
+- CRM sync: Triggered on invoice status changes when auto_sync=true
+- Payment reconciliation: Can be manually triggered or scheduled
+
+Webhook Events (Future Enhancement):
+- invoice.created
+- invoice.payment_received
+- invoice.overdue
+- quotation.approved
+- crm.sync_completed
+
+
+================================================================================
+SECURITY & COMPLIANCE
+================================================================================
+
+Data Protection:
+- All data encrypted in transit (HTTPS/TLS)
+- API keys and secrets never logged
+- OAuth tokens refreshed automatically
+- Audit trail maintained for all operations
+- Role-based access control enforced
+
+Audit Trail:
+- All invoice/quotation changes logged
+- User IDs tracked for each action
+- Timestamps in UTC
+- Cannot be modified or deleted
+
+Compliance:
+- ISQM 1 compliant audit trails
+- GDPR compliant data handling
+- PCI DSS compliant for payment data
+- SOC 2 audit ready
+
+
+================================================================================
+CONTACT & SUPPORT
+================================================================================
+
+API Documentation: https://api.ifscms.com/docs
+Support Email: support@ifscms.com
+Status Page: https://status.ifscms.com
+Issues/Bugs: report@ifscms.com
+
+API Version: v1
+Last Updated: January 27, 2025

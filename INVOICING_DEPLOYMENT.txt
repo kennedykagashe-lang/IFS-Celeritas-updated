@@ -1,0 +1,1194 @@
+================================================================================
+INVOICING & QUOTATION MANAGEMENT - DEPLOYMENT GUIDE
+Production Deployment & Implementation Manual
+================================================================================
+
+TABLE OF CONTENTS
+-----------------
+1. Pre-Deployment Checklist
+2. Database Setup & Migrations
+3. Configuration & Environment Variables
+4. API Deployment
+5. File Storage Setup
+6. Email Service Configuration
+7. CRM Integration Setup
+8. Testing & Validation
+9. Monitoring & Logging
+10. Troubleshooting
+11. Performance Optimization
+12. Security Hardening
+
+
+================================================================================
+1. PRE-DEPLOYMENT CHECKLIST
+================================================================================
+
+[ ] System Requirements Met
+    - Python 3.9+
+    - PostgreSQL 12+
+    - Redis 6.0+ (for caching/background tasks)
+    - 2GB RAM minimum
+    - 50GB storage for files
+    - Internet connectivity for CRM integration
+
+[ ] Code Review Completed
+    - All endpoints reviewed
+    - Security implications assessed
+    - Database schema validated
+    - API documentation current
+
+[ ] Testing Complete
+    - Unit tests passing (pytest test_invoicing.py)
+    - Integration tests successful
+    - Load testing completed
+    - Security scanning passed
+
+[ ] Dependencies Installed
+    - FastAPI 0.104+
+    - SQLAlchemy 2.0+
+    - Pydantic 2.0+
+    - python-jose (JWT)
+    - passlib (password hashing)
+    - python-multipart (file uploads)
+
+[ ] Database Backups Verified
+    - Backup strategy documented
+    - Test restore completed
+    - Retention policy configured
+
+[ ] Certificate & SSL Ready
+    - SSL certificate obtained
+    - Configured for HTTPS
+    - Certificate renewal automated
+
+[ ] Support & Runbooks Prepared
+    - Operations team trained
+    - Incident playbooks ready
+    - Escalation paths documented
+
+
+================================================================================
+2. DATABASE SETUP & MIGRATIONS
+================================================================================
+
+STEP 1: Create PostgreSQL Database
+------------------------------------
+
+```sql
+-- Connect to PostgreSQL server
+psql -U postgres
+
+-- Create database
+CREATE DATABASE ifscms_invoicing;
+
+-- Create schema
+CREATE SCHEMA invoicing;
+
+-- Set schema as default
+ALTER DATABASE ifscms_invoicing SET search_path = invoicing, public;
+
+-- Grant permissions
+CREATE USER ifscms_user WITH PASSWORD 'secure_password_123';
+GRANT ALL PRIVILEGES ON DATABASE ifscms_invoicing TO ifscms_user;
+GRANT ALL PRIVILEGES ON SCHEMA invoicing TO ifscms_user;
+```
+
+STEP 2: Configure Connection String
+------------------------------------
+
+Update config.py:
+```python
+DATABASE_URL = "postgresql://ifscms_user:secure_password_123@db.example.com:5432/ifscms_invoicing"
+```
+
+STEP 3: Initialize Tables
+------------------------------------
+
+The application automatically creates tables on startup via:
+```python
+Base.metadata.create_all(bind=engine)
+```
+
+Tables created:
+- QuotationSequence
+- InvoiceSequence
+- Quotation
+- QuotationLineItem
+- QuotationAttachment
+- Invoice
+- InvoiceLineItem
+- InvoicePayment
+- InvoiceAttachment
+- InvoiceReminder
+- InvoiceTemplate
+- CRMIntegration
+
+STEP 4: Database Indexing
+------------------------------------
+
+For production performance, add indexes:
+
+```sql
+CREATE INDEX idx_quotation_status ON quotation(status);
+CREATE INDEX idx_quotation_client_id ON quotation(client_id);
+CREATE INDEX idx_quotation_created_date ON quotation(created_at DESC);
+
+CREATE INDEX idx_invoice_status ON invoice(status);
+CREATE INDEX idx_invoice_client_id ON invoice(client_id);
+CREATE INDEX idx_invoice_invoice_date ON invoice(invoice_date DESC);
+CREATE INDEX idx_invoice_due_date ON invoice(due_date DESC);
+
+CREATE INDEX idx_invoice_payment_invoice_id ON invoice_payment(invoice_id);
+CREATE INDEX idx_invoice_reminder_invoice_id ON invoice_reminder(invoice_id);
+```
+
+STEP 5: Backup Strategy
+------------------------------------
+
+Automated daily backups:
+
+```bash
+# Daily backup script (run via cron)
+#!/bin/bash
+BACKUP_DIR=/backups/database
+DATE=$(date +%Y%m%d_%H%M%S)
+pg_dump ifscms_invoicing | gzip > $BACKUP_DIR/invoicing_$DATE.sql.gz
+# Keep backups for 30 days
+find $BACKUP_DIR -name "invoicing_*.sql.gz" -mtime +30 -delete
+```
+
+Schedule in crontab:
+```
+0 2 * * * /scripts/backup_database.sh
+```
+
+
+================================================================================
+3. CONFIGURATION & ENVIRONMENT VARIABLES
+================================================================================
+
+STEP 1: Environment File (.env)
+------------------------------------
+
+Create .env file in project root:
+
+```
+# DATABASE
+DATABASE_URL=postgresql://ifscms_user:password@localhost:5432/ifscms_invoicing
+DATABASE_POOL_SIZE=20
+DATABASE_MAX_OVERFLOW=40
+DATABASE_POOL_RECYCLE=3600
+
+# API CONFIGURATION
+API_TITLE=IFS Celeritas Invoicing Module
+API_VERSION=1.0.0
+API_ENVIRONMENT=production
+API_HOST=0.0.0.0
+API_PORT=8000
+API_WORKERS=4
+
+# SECURITY
+SECRET_KEY=your_super_secret_key_256_characters_minimum
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+REFRESH_TOKEN_EXPIRE_DAYS=7
+
+# CORS
+CORS_ORIGINS=["https://app.ifscms.com", "https://admin.ifscms.com"]
+CORS_ALLOW_CREDENTIALS=true
+CORS_ALLOW_METHODS=["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+
+# FILE UPLOAD
+FILE_STORAGE_PATH=/var/ifscms/uploads
+MAX_FILE_SIZE=104857600  # 100MB
+ALLOWED_FILE_TYPES=["pdf", "docx", "xlsx", "jpg", "png"]
+
+# EMAIL CONFIGURATION
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=noreply@ifscms.com
+SMTP_PASSWORD=secure_email_password
+SMTP_FROM=invoices@ifscms.com
+SMTP_FROM_NAME="IFS Celeritas Invoicing"
+
+# REDIS (For background tasks)
+REDIS_URL=redis://localhost:6379/0
+CELERY_BROKER_URL=redis://localhost:6379/1
+
+# CRM INTEGRATIONS
+XERO_OAUTH_URL=https://login.xero.com/identity/connect/authorize
+XERO_CLIENT_ID=your_xero_client_id
+XERO_CLIENT_SECRET=your_xero_client_secret
+
+ZOHO_OAUTH_URL=https://accounts.zoho.com/oauth/v2/auth
+ZOHO_CLIENT_ID=your_zoho_client_id
+ZOHO_CLIENT_SECRET=your_zoho_client_secret
+
+QUICKBOOKS_REALM_ID=your_quickbooks_realm_id
+QUICKBOOKS_CLIENT_ID=your_quickbooks_client_id
+QUICKBOOKS_CLIENT_SECRET=your_quickbooks_client_secret
+
+# LOGGING
+LOG_LEVEL=INFO
+LOG_FILE=/var/log/ifscms/invoicing.log
+LOG_MAX_SIZE=10485760  # 10MB
+LOG_BACKUP_COUNT=10
+
+# MONITORING
+SENTRY_DSN=https://key@sentry.io/project_id
+DATADOG_API_KEY=your_datadog_key
+PROMETHEUS_ENABLED=true
+
+# RATE LIMITING
+RATE_LIMIT_ENABLED=true
+RATE_LIMIT_REQUESTS=1000
+RATE_LIMIT_PERIOD=60
+
+# FEATURE FLAGS
+ENABLE_CRM_SYNC=true
+ENABLE_AUTO_REMINDERS=true
+ENABLE_PDF_GENERATION=true
+ENABLE_ANALYTICS=true
+```
+
+STEP 2: Load Environment Variables
+------------------------------------
+
+In main.py:
+```python
+from pydantic_settings import BaseSettings
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
+class Settings(BaseSettings):
+    DATABASE_URL: str = os.getenv("DATABASE_URL")
+    SECRET_KEY: str = os.getenv("SECRET_KEY")
+    # ... other settings
+```
+
+STEP 3: Production vs Development
+------------------------------------
+
+Create separate config files:
+- config.prod.env (for production)
+- config.dev.env (for development)
+- config.test.env (for testing)
+
+Load based on environment:
+```bash
+export ENV=production
+source config.$ENV.env
+```
+
+
+================================================================================
+4. API DEPLOYMENT
+================================================================================
+
+OPTION A: Docker Container Deployment
+--------------------------------------
+
+Dockerfile:
+```dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application
+COPY . .
+
+# Create app user
+RUN useradd -m appuser && chown -R appuser:appuser /app
+USER appuser
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD python -c "import requests; requests.get('http://localhost:8000/api/v1/status')"
+
+# Run application
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+```
+
+docker-compose.yml:
+```yaml
+version: '3.8'
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://user:pass@db:5432/ifscms
+      - SECRET_KEY=${SECRET_KEY}
+    depends_on:
+      - db
+      - redis
+    networks:
+      - ifscms_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=ifscms_invoicing
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - ifscms_net
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - ifscms_net
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "443:443"
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./ssl/certs:/etc/nginx/certs
+    depends_on:
+      - api
+    networks:
+      - ifscms_net
+
+volumes:
+  postgres_data:
+
+networks:
+  ifscms_net:
+    driver: bridge
+```
+
+Deploy:
+```bash
+docker-compose up -d
+docker-compose ps
+docker-compose logs -f api
+```
+
+OPTION B: Traditional Server Deployment
+--------------------------------------
+
+1. Install Python 3.11:
+```bash
+sudo apt update
+sudo apt install python3.11 python3.11-venv python3-pip
+```
+
+2. Create application directory:
+```bash
+sudo mkdir -p /opt/ifscms/invoicing
+cd /opt/ifscms/invoicing
+```
+
+3. Create virtual environment:
+```bash
+python3.11 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+4. Create systemd service file (/etc/systemd/system/ifscms-invoicing.service):
+```ini
+[Unit]
+Description=IFS Celeritas Invoicing API
+After=network.target postgresql.service redis-server.service
+
+[Service]
+Type=notify
+User=appuser
+WorkingDirectory=/opt/ifscms/invoicing
+Environment="PATH=/opt/ifscms/invoicing/venv/bin"
+Environment="DATABASE_URL=postgresql://..."
+Environment="SECRET_KEY=..."
+ExecStart=/opt/ifscms/invoicing/venv/bin/uvicorn main:app \
+    --host 0.0.0.0 --port 8000 --workers 4 --timeout-keep-alive 65
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+```
+
+5. Enable and start service:
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable ifscms-invoicing
+sudo systemctl start ifscms-invoicing
+sudo systemctl status ifscms-invoicing
+```
+
+OPTION C: Cloud Deployment (AWS ECS)
+-------------------------------------
+
+1. Push Docker image to ECR:
+```bash
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 123456789.dkr.ecr.us-east-1.amazonaws.com
+docker tag invoicing:latest 123456789.dkr.ecr.us-east-1.amazonaws.com/invoicing:latest
+docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/invoicing:latest
+```
+
+2. Create ECS task definition (task-definition.json):
+```json
+{
+  "family": "ifscms-invoicing",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "containerDefinitions": [
+    {
+      "name": "api",
+      "image": "123456789.dkr.ecr.us-east-1.amazonaws.com/invoicing:latest",
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {
+          "name": "DATABASE_URL",
+          "value": "postgresql://..."
+        }
+      ],
+      "secrets": [
+        {
+          "name": "SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:..."
+        }
+      ]
+    }
+  ]
+}
+```
+
+3. Register and deploy:
+```bash
+aws ecs register-task-definition --cli-input-json file://task-definition.json
+aws ecs update-service --cluster ifscms --service invoicing --force-new-deployment
+```
+
+
+================================================================================
+5. FILE STORAGE SETUP
+================================================================================
+
+Local File Storage:
+--------------------
+
+1. Create upload directories:
+```bash
+sudo mkdir -p /var/ifscms/uploads/{quotations,invoices,templates}
+sudo chown appuser:appuser /var/ifscms/uploads -R
+sudo chmod 755 /var/ifscms/uploads
+```
+
+2. Configure in code (invoicing.py):
+```python
+UPLOAD_BASE_PATH = "/var/ifscms/uploads"
+ALLOWED_FILE_TYPES = ['pdf', 'docx', 'xlsx', 'jpg', 'png']
+MAX_FILE_SIZE = 100 * 1024 * 1024  # 100MB
+```
+
+AWS S3 Integration:
+-------------------
+
+1. Install boto3:
+```bash
+pip install boto3
+```
+
+2. Configure S3 in main.py:
+```python
+import boto3
+from botocore.exceptions import ClientError
+
+class S3Manager:
+    def __init__(self):
+        self.client = boto3.client('s3',
+            region_name='us-east-1',
+            aws_access_key_id=settings.AWS_ACCESS_KEY,
+            aws_secret_access_key=settings.AWS_SECRET_KEY
+        )
+        self.bucket = settings.S3_BUCKET_NAME
+    
+    def upload_file(self, file_bytes, key):
+        try:
+            self.client.put_object(
+                Bucket=self.bucket,
+                Key=key,
+                Body=file_bytes,
+                ServerSideEncryption='AES256'
+            )
+            return True
+        except ClientError as e:
+            print(f"Error uploading to S3: {e}")
+            return False
+    
+    def get_presigned_url(self, key, expiration=3600):
+        try:
+            url = self.client.generate_presigned_url(
+                'get_object',
+                Params={'Bucket': self.bucket, 'Key': key},
+                ExpiresIn=expiration
+            )
+            return url
+        except ClientError as e:
+            print(f"Error generating URL: {e}")
+            return None
+```
+
+3. Update file attachment endpoints to use S3:
+```python
+@router.post("/invoices/{invoice_id}/attachments")
+async def add_invoice_attachment(
+    invoice_id: int,
+    file: UploadFile = File(...),
+    ...
+):
+    s3_manager = S3Manager()
+    key = f"invoices/{invoice_id}/{file.filename}"
+    await s3_manager.upload_file(await file.read(), key)
+    file_url = s3_manager.get_presigned_url(key)
+    # ... rest of logic
+```
+
+
+================================================================================
+6. EMAIL SERVICE CONFIGURATION
+================================================================================
+
+SMTP Setup (Gmail Example):
+---------------------------
+
+1. Enable SMTP in settings:
+```python
+SMTP_SERVER = "smtp.gmail.com"
+SMTP_PORT = 587
+SMTP_USERNAME = "noreply@ifscms.com"
+SMTP_PASSWORD = "your_app_password"  # Use App Password, not account password
+```
+
+2. Create email service module (email_service.py):
+```python
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from config import settings
+
+class EmailService:
+    def __init__(self):
+        self.server = settings.SMTP_SERVER
+        self.port = settings.SMTP_PORT
+        self.username = settings.SMTP_USERNAME
+        self.password = settings.SMTP_PASSWORD
+    
+    def send_invoice_reminder(self, to_email, subject, body):
+        try:
+            msg = MIMEMultipart()
+            msg['From'] = settings.SMTP_FROM
+            msg['To'] = to_email
+            msg['Subject'] = subject
+            msg.attach(MIMEText(body, 'html'))
+            
+            with smtplib.SMTP(self.server, self.port) as server:
+                server.starttls()
+                server.login(self.username, self.password)
+                server.send_message(msg)
+            
+            return True
+        except Exception as e:
+            print(f"Error sending email: {e}")
+            return False
+```
+
+SendGrid Integration:
+---------------------
+
+1. Install SendGrid:
+```bash
+pip install sendgrid
+```
+
+2. Configure in invoicing.py:
+```python
+from sendgrid import SendGridAPIClient
+from sendgrid.helpers.mail import Mail
+
+def send_invoice_reminder(to_email, subject, body):
+    message = Mail(
+        from_email=settings.SMTP_FROM,
+        to_emails=to_email,
+        subject=subject,
+        html_content=body
+    )
+    
+    try:
+        sg = SendGridAPIClient(settings.SENDGRID_API_KEY)
+        response = sg.send(message)
+        return response.status_code == 202
+    except Exception as e:
+        print(f"SendGrid error: {e}")
+        return False
+```
+
+
+================================================================================
+7. CRM INTEGRATION SETUP
+================================================================================
+
+Xero Integration:
+-----------------
+
+1. Create Xero app at https://developer.xero.com/
+2. Get OAuth credentials
+3. Configure in .env:
+```
+XERO_CLIENT_ID=your_client_id
+XERO_CLIENT_SECRET=your_client_secret
+XERO_REDIRECT_URI=https://api.ifscms.com/api/v1/invoicing/crm/xero/callback
+```
+
+4. Implement OAuth flow (crm_service.py):
+```python
+from authlib.integrations.httpx_client import AsyncOAuth2Client
+
+class XeroIntegration:
+    def __init__(self, client_id, client_secret):
+        self.client_id = client_id
+        self.client_secret = client_secret
+        self.api_url = "https://api.xero.com/api.xro/2.0"
+    
+    async def get_authorization_url(self):
+        client = AsyncOAuth2Client(
+            client_id=self.client_id,
+            client_secret=self.client_secret,
+            authorize_url='https://login.xero.com/identity/connect/authorize',
+            access_token_url='https://identity.xero.com/connect/token'
+        )
+        url, state = client.create_authorization_url(
+            'https://login.xero.com/identity/connect/authorize',
+            scope='offline_access invoices'
+        )
+        return url, state
+    
+    async def sync_invoice(self, invoice_id, db: Session):
+        # Get invoice from database
+        invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+        
+        # Create Xero invoice JSON
+        xero_invoice = {
+            "Type": "ACCREC",
+            "InvoiceNumber": invoice.invoice_number,
+            "DueDate": invoice.due_date.isoformat(),
+            "LineItems": [
+                {
+                    "Description": item.description,
+                    "Quantity": item.quantity,
+                    "UnitAmount": float(item.unit_price),
+                    "TaxType": "TAX001" if item.taxable else "TAX002"
+                }
+                for item in invoice.invoice_line_items
+            ]
+        }
+        
+        # Call Xero API
+        response = await self.client.post(
+            f"{self.api_url}/Invoices",
+            json={"Invoices": [xero_invoice]}
+        )
+        
+        if response.status_code == 200:
+            xero_id = response.json()['Invoices'][0]['InvoiceID']
+            invoice.xero_invoice_id = xero_id
+            db.commit()
+            return True
+        
+        return False
+```
+
+Zoho Integration:
+-----------------
+
+Similar pattern to Xero. Use Zoho Books API:
+```
+API Endpoint: https://books.zoho.com/api/v3/invoices
+```
+
+QuickBooks Integration:
+-----------------------
+
+Use QuickBooks Python SDK:
+```bash
+pip install quickbooks-python
+```
+
+
+================================================================================
+8. TESTING & VALIDATION
+================================================================================
+
+Run Tests:
+----------
+
+```bash
+# Run all tests
+pytest test_invoicing.py -v
+
+# Run specific test class
+pytest test_invoicing.py::TestInvoiceCreation -v
+
+# Run with coverage
+pytest test_invoicing.py --cov=invoicing --cov-report=html
+
+# Run only integration tests
+pytest test_invoicing.py -k "integration" -v
+```
+
+Load Testing:
+--------------
+
+```bash
+# Install locust
+pip install locust
+
+# Create locustfile.py
+from locust import HttpUser, task
+
+class InvoicingUser(HttpUser):
+    @task
+    def create_invoice(self):
+        self.client.post(
+            "/api/v1/invoicing/invoices",
+            json={...},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+# Run load test
+locust -f locustfile.py --host=http://localhost:8000 -u 100 -r 10
+```
+
+API Endpoint Validation:
+------------------------
+
+```bash
+# Test create invoice
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices \
+  -H "Authorization: Bearer token" \
+  -H "Content-Type: application/json" \
+  -d '{"engagement_id": 1, "client_id": 1, ...}'
+
+# Test get invoice
+curl -X GET http://localhost:8000/api/v1/invoicing/invoices/1 \
+  -H "Authorization: Bearer token"
+
+# Test list invoices
+curl -X GET "http://localhost:8000/api/v1/invoicing/invoices?status=APPROVED&limit=50" \
+  -H "Authorization: Bearer token"
+```
+
+
+================================================================================
+9. MONITORING & LOGGING
+================================================================================
+
+Structured Logging Setup:
+------------------------
+
+Install python-json-logger:
+```bash
+pip install python-json-logger
+```
+
+Configure in main.py:
+```python
+import logging
+import json
+from pythonjsonlogger import jsonlogger
+
+# JSON logging
+logger = logging.getLogger()
+handler = logging.FileHandler('/var/log/ifscms/invoicing.log')
+formatter = jsonlogger.JsonFormatter()
+handler.setFormatter(formatter)
+logger.addHandler(handler)
+logger.setLevel(logging.INFO)
+```
+
+Example logs generated:
+```json
+{
+  "timestamp": "2025-01-27T10:00:00Z",
+  "level": "INFO",
+  "message": "Invoice created",
+  "invoice_id": 123,
+  "user_id": 456,
+  "total_amount": 6300.00
+}
+```
+
+Prometheus Metrics:
+-------------------
+
+```bash
+pip install prometheus-client
+```
+
+In main.py:
+```python
+from prometheus_client import Counter, Histogram, generate_latest
+
+invoice_creates = Counter('invoice_creates_total', 'Total invoices created')
+invoice_create_duration = Histogram('invoice_create_seconds', 'Invoice creation time')
+
+@router.post("/invoices")
+def create_invoice(...):
+    with invoice_create_duration.time():
+        # ... invoice creation logic
+        invoice_creates.inc()
+```
+
+Health Check Endpoint:
+---------------------
+
+```python
+@app.get("/health")
+def health_check():
+    return {
+        "status": "healthy",
+        "version": "1.0.0",
+        "database": "connected",
+        "redis": "connected"
+    }
+```
+
+
+================================================================================
+10. TROUBLESHOOTING
+================================================================================
+
+Common Issues:
+
+1. Database Connection Error
+   - Check DATABASE_URL is correct
+   - Verify database service is running
+   - Test connection: psql $DATABASE_URL
+   - Check firewall rules
+
+2. Import Errors
+   - Verify all dependencies installed: pip install -r requirements.txt
+   - Check Python version: python --version (should be 3.9+)
+   - Verify invoicing.py is in project root
+
+3. Authentication Failures
+   - Check SECRET_KEY is set in environment
+   - Verify JWT token not expired (default 30 min)
+   - Test token: curl -X GET /api/v1/status -H "Authorization: Bearer $TOKEN"
+
+4. File Upload Failures
+   - Verify upload directory permissions: chmod 755 /var/ifscms/uploads
+   - Check disk space: df -h
+   - Verify MAX_FILE_SIZE setting
+
+5. Email Reminders Not Sending
+   - Check SMTP credentials
+   - Verify firewall allows SMTP port 587
+   - Check email service logs
+   - Test SMTP: telnet smtp.gmail.com 587
+
+6. CRM Sync Failures
+   - Verify API credentials
+   - Check OAuth token not expired
+   - Review CRM integration logs
+   - Test API endpoint manually
+
+
+================================================================================
+11. PERFORMANCE OPTIMIZATION
+================================================================================
+
+Database Query Optimization:
+---------------------------
+
+1. Add connection pooling:
+```python
+from sqlalchemy.pool import QueuePool
+
+engine = create_engine(
+    DATABASE_URL,
+    poolclass=QueuePool,
+    pool_size=20,
+    max_overflow=40,
+    pool_recycle=3600
+)
+```
+
+2. Use eager loading for relationships:
+```python
+from sqlalchemy.orm import selectinload
+
+invoice = db.query(Invoice) \
+    .options(
+        selectinload(Invoice.line_items),
+        selectinload(Invoice.payments),
+        selectinload(Invoice.attachments)
+    ) \
+    .filter(Invoice.id == invoice_id) \
+    .first()
+```
+
+3. Implement query caching:
+```python
+from redis import Redis
+
+cache = Redis(host='localhost', port=6379)
+
+def get_invoice_cached(invoice_id):
+    cached = cache.get(f"invoice:{invoice_id}")
+    if cached:
+        return json.loads(cached)
+    
+    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    cache.setex(f"invoice:{invoice_id}", 300, json.dumps(invoice.dict()))
+    return invoice
+```
+
+API Response Caching:
+--------------------
+
+```python
+from fastapi_cache2 import FastAPICache2
+from fastapi_cache2.backends.redis import RedisBackend
+from redis import asyncio as aioredis
+
+@app.on_event("startup")
+async def startup():
+    redis = aioredis.from_url("redis://localhost")
+    FastAPICache2.init(RedisBackend(redis), prefix="ifscms-cache")
+
+@router.get("/invoices")
+@cached(expire=300)
+def list_invoices(...):
+    # Result cached for 5 minutes
+    return invoices
+```
+
+Pagination for Large Result Sets:
+---------------------------------
+
+Always implement pagination:
+```python
+# Bad: Returns ALL invoices
+@router.get("/invoices")
+def list_invoices(db: Session):
+    return db.query(Invoice).all()  # Can be millions of rows!
+
+# Good: Paginated results
+@router.get("/invoices")
+def list_invoices(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    return db.query(Invoice).offset(skip).limit(limit).all()
+```
+
+Async I/O:
+----------
+
+Use async for I/O operations:
+```python
+from fastapi import BackgroundTasks
+
+@router.post("/invoices/{invoice_id}/send")
+async def send_invoice(invoice_id: int, background_tasks: BackgroundTasks, db: Session):
+    # Return immediately
+    background_tasks.add_task(send_email_async, invoice_id)
+    return {"message": "Invoice will be sent"}
+
+async def send_email_async(invoice_id: int):
+    # Long-running operation in background
+    await email_service.send(invoice_id)
+```
+
+
+================================================================================
+12. SECURITY HARDENING
+================================================================================
+
+API Security:
+--------------
+
+1. HTTPS Only
+```nginx
+server {
+    listen 80;
+    server_name api.ifscms.com;
+    return 301 https://$server_name$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name api.ifscms.com;
+    
+    ssl_certificate /etc/nginx/certs/cert.pem;
+    ssl_certificate_key /etc/nginx/certs/key.pem;
+}
+```
+
+2. CORS Restrictions
+```python
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://app.ifscms.com", "https://admin.ifscms.com"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Authorization"],
+    max_age=600,
+)
+```
+
+3. Rate Limiting
+```python
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+
+@router.post("/invoices")
+@limiter.limit("10/minute")
+def create_invoice(...):
+    pass
+```
+
+4. Input Validation
+```python
+from pydantic import BaseModel, Field
+
+class InvoiceCreate(BaseModel):
+    total_amount: float = Field(..., gt=0)
+    description: str = Field(..., min_length=1, max_length=500)
+    
+    class Config:
+        validate_assignment = True
+```
+
+5. SQL Injection Prevention
+Always use parameterized queries (SQLAlchemy does this automatically):
+```python
+# Good: Parameterized
+db.query(Invoice).filter(Invoice.id == invoice_id).first()
+
+# Bad: String concatenation
+db.execute(f"SELECT * FROM invoice WHERE id = {invoice_id}")
+```
+
+6. Sensitive Data Masking
+```python
+class InvoiceOut(BaseModel):
+    id: int
+    invoice_number: str
+    # Don't expose sensitive fields
+    # total_amount: float
+    
+    class Config:
+        from_attributes = True
+        fields = {
+            'bank_account': {'exclude': True},
+            'xero_api_key': {'exclude': True}
+        }
+```
+
+Credential Management:
+----------------------
+
+Use AWS Secrets Manager or HashiCorp Vault:
+```python
+import boto3
+
+def get_secret(secret_name):
+    client = boto3.client('secretsmanager', region_name='us-east-1')
+    secret = client.get_secret_value(SecretId=secret_name)
+    return secret['SecretString']
+
+SMTP_PASSWORD = get_secret('ifscms/smtp/password')
+```
+
+Audit Logging:
+--------------
+
+Log all sensitive operations:
+```python
+def log_audit_event(user_id, action, resource_id, changes):
+    log_entry = {
+        "timestamp": datetime.utcnow().isoformat(),
+        "user_id": user_id,
+        "action": action,  # create, update, delete, approve
+        "resource_id": resource_id,
+        "changes": changes,
+        "ip_address": request.client.host
+    }
+    # Store in audit log table or external audit system
+    db.add(AuditLog(**log_entry))
+    db.commit()
+```
+
+
+================================================================================
+PRODUCTION CHECKLIST - FINAL
+================================================================================
+
+[ ] Database configured and backed up
+[ ] Environment variables set
+[ ] SSL certificate installed
+[ ] Email service configured and tested
+[ ] File storage configured
+[ ] CRM integrations set up
+[ ] Logging configured
+[ ] Monitoring enabled (Prometheus/Datadog)
+[ ] Health checks passing
+[ ] Load tests completed successfully
+[ ] Security scan completed
+[ ] API documentation published
+[ ] Incident playbooks written
+[ ] Support team trained
+[ ] Backup and recovery tested
+[ ] Rate limiting enabled
+[ ] CORS properly configured
+[ ] Database indexes created
+[ ] Connection pooling configured
+[ ] Cache layers implemented
+[ ] Alert rules configured
+[ ] Disaster recovery plan documented
+[ ] Go-live approval obtained
+
+DEPLOYMENT COMPLETE!
+Ready for production traffic.
+
+For support: support@ifscms.com
+Status page: https://status.ifscms.com

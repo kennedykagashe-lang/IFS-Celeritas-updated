@@ -1,0 +1,6 @@
+2025-11-27 23:11:09 - error_handling - ERROR - [error_handling.py:373] - Unhandled exception: RequestValidationMiddleware.__call__() takes 3 positional arguments but 4 were given
+Traceback (most recent call last):
+  File "C:\Users\DELL\AppData\Local\Programs\Python\Python311\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: RequestValidationMiddleware.__call__() takes 3 positional arguments but 4 were given

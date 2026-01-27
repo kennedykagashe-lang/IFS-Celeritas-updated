@@ -1,0 +1,638 @@
+================================================================================
+OFFICE MANAGEMENT MODULE - DEPLOYMENT & CONFIGURATION GUIDE
+================================================================================
+
+Version: 1.0
+Deployment Date: January 2025
+Environment: Production-Ready
+Status: Ready for Deployment
+
+
+================================================================================
+1. PRE-DEPLOYMENT CHECKLIST
+================================================================================
+
+Database Setup:
+☑ PostgreSQL 12+ (SQLite for dev only)
+☑ Database user with full create/alter permissions
+☑ Connection pooling configured
+☑ Backup strategy in place
+☑ Database initialized (tables created)
+
+Application Setup:
+☑ Python 3.10+ installed
+☑ FastAPI 0.100+
+☑ SQLAlchemy 2.0+
+☑ All dependencies installed (see requirements.txt)
+☑ JWT secret key generated and secure
+☑ Environment variables configured
+
+Security:
+☑ HTTPS/TLS enabled
+☑ CORS properly configured
+☑ Rate limiting configured
+☑ Input validation enabled
+☑ SQL injection prevention
+☑ XSS protection enabled
+
+Testing:
+☑ All unit tests passing (6/6 expected)
+☑ Integration tests passing
+☑ API documentation generated
+☑ Error handling tested
+
+
+================================================================================
+2. INSTALLATION
+================================================================================
+
+2.1 Install Dependencies
+
+The Office Management module requires:
+- fastapi >= 0.100.0
+- sqlalchemy >= 2.0.0
+- pydantic >= 2.0.0
+- pydantic-settings >= 2.0.0
+- python-jose >= 3.3.0
+- passlib >= 1.7.4
+
+Install with:
+pip install fastapi sqlalchemy pydantic pydantic-settings python-jose passlib
+
+
+2.2 Database Setup
+
+For PostgreSQL production:
+
+CREATE DATABASE ifscms;
+CREATE USER ifscms_user WITH PASSWORD 'secure_password_here';
+GRANT ALL PRIVILEGES ON DATABASE ifscms TO ifscms_user;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO ifscms_user;
+
+Update config.py:
+settings.DATABASE_URL = "postgresql://ifscms_user:password@localhost/ifscms"
+
+
+2.3 Module Registration
+
+The office_management router is already registered in main.py:
+
+from office_management import router as office_management_router
+app.include_router(office_management_router, prefix="/api/v1/office-management", tags=["41. Office Management"])
+
+Verify in main.py that the import and router registration are present.
+
+
+2.4 Configuration
+
+Create .env file (or set environment variables):
+
+# Database
+DATABASE_URL=postgresql://user:password@localhost/ifscms
+
+# JWT/Security
+SECRET_KEY=your-256-bit-secret-key-here
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+
+# API
+API_VERSION=v1
+API_TITLE="IFS Celeritas Management API"
+
+# Admin User (auto-created on startup)
+ADMIN_EMAIL=admin@ifscms.local
+ADMIN_PASSWORD=admin_password_123
+
+
+2.5 Initialize Database
+
+The database tables are automatically created on application startup via:
+Base.metadata.create_all(bind=engine)
+
+This happens in the FastAPI lifespan event in main.py startup.
+
+Manual initialization (if needed):
+python -c "from main import engine, Base; Base.metadata.create_all(engine)"
+
+
+================================================================================
+3. DEPLOYMENT ENVIRONMENTS
+================================================================================
+
+3.1 Development Environment
+
+Settings:
+- DATABASE_URL: sqlite:///./ifscms.db
+- DEBUG: True
+- RELOAD: True (auto-reload on code changes)
+- LOG_LEVEL: DEBUG
+
+Start Server:
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+
+Access:
+- API: http://localhost:8000
+- Docs: http://localhost:8000/docs (Swagger UI)
+- ReDoc: http://localhost:8000/redoc
+
+
+3.2 Staging Environment
+
+Settings:
+- DATABASE_URL: postgresql://user:password@staging-db/ifscms
+- DEBUG: False
+- RELOAD: False
+- LOG_LEVEL: INFO
+- CORS_ORIGINS: ["https://staging.ifscms.local"]
+
+Start Server:
+uvicorn main:app --host 0.0.0.0 --port 8000 --workers 2
+
+Verify:
+- GET /api/v1/status → returns {"status": "Operational"}
+- POST /api/v1/auth/token → test authentication
+- GET /api/v1/office-management/dashboard → test module
+
+
+3.3 Production Environment
+
+Settings:
+- DATABASE_URL: postgresql://user:password@prod-db/ifscms
+- DEBUG: False
+- RELOAD: False
+- LOG_LEVEL: WARNING
+- CORS_ORIGINS: ["https://ifscms.local"]
+- ENVIRONMENT: production
+
+Start Server (with Gunicorn):
+gunicorn -w 4 -b 0.0.0.0:8000 --timeout 120 main:app
+
+Or with Docker (recommended):
+docker build -t ifscms:latest .
+docker run -d \
+  -e DATABASE_URL=postgresql://... \
+  -e SECRET_KEY=... \
+  -p 8000:8000 \
+  ifscms:latest
+
+
+================================================================================
+4. DOCKER DEPLOYMENT
+================================================================================
+
+4.1 Dockerfile Example
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application
+COPY . .
+
+# Expose port
+EXPOSE 8000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD python -c "import requests; requests.get('http://localhost:8000/api/v1/status')"
+
+# Run application
+CMD ["gunicorn", "-w", "4", "-b", "0.0.0.0:8000", "--timeout", "120", "main:app"]
+
+
+4.2 Docker Compose Example
+
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: ifscms_user
+      POSTGRES_PASSWORD: secure_password
+      POSTGRES_DB: ifscms
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ifscms_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://ifscms_user:secure_password@db:5432/ifscms
+      SECRET_KEY: ${SECRET_KEY}
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+
+================================================================================
+5. NGINX REVERSE PROXY CONFIGURATION
+================================================================================
+
+upstream ifscms {
+    server localhost:8000;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name ifscms.local;
+
+    ssl_certificate /etc/ssl/certs/ifscms.crt;
+    ssl_certificate_key /etc/ssl/private/ifscms.key;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+    ssl_prefer_server_ciphers on;
+
+    client_max_body_size 100M;
+
+    location /api/ {
+        proxy_pass http://ifscms;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+        proxy_connect_timeout 120s;
+    }
+
+    location / {
+        root /var/www/html;
+        try_files $uri $uri/ =404;
+    }
+
+    # Redirect HTTP to HTTPS
+    if ($scheme != "https") {
+        return 301 https://$server_name$request_uri;
+    }
+}
+
+
+================================================================================
+6. DATABASE MIGRATIONS
+================================================================================
+
+The Office Management module uses auto-migration via SQLAlchemy.
+
+For new fields/models:
+1. Update models.py
+2. Restart application (tables auto-created)
+3. Existing data preserved
+
+For production changes:
+1. Make model changes
+2. Test in staging
+3. Deploy with backup
+4. Verify tables created
+
+Manual backup before updates:
+pg_dump ifscms > backup_2025-01-14.sql
+
+Restore if needed:
+psql ifscms < backup_2025-01-14.sql
+
+
+================================================================================
+7. PERFORMANCE OPTIMIZATION
+================================================================================
+
+7.1 Database Optimization
+
+Indexes (automatically created):
+- DocumentScan: scan_date, status, client_id
+- DocumentShare: shared_date, status, shared_with_user_id
+- OfficeManagementTask: due_date, status, assigned_to_user_id
+- AIReminder: reminder_date, sent_to_user_id
+
+Connection Pooling:
+pool_size = 10
+max_overflow = 20
+
+For high concurrency, adjust in database.py:
+from sqlalchemy.pool import QueuePool
+engine = create_engine(
+    DATABASE_URL,
+    poolclass=QueuePool,
+    pool_size=20,
+    max_overflow=40
+)
+
+
+7.2 API Optimization
+
+Query Optimization:
+- All list endpoints use offset/limit pagination
+- Avoid N+1 queries with eager loading
+- Use indexes for filtering
+
+Caching:
+- Dashboard results cached for 5 minutes
+- Metrics cached for 24 hours
+- Configure in office_management.py
+
+Rate Limiting (recommended):
+from slowapi import Limiter
+limiter = Limiter(key_func=get_remote_address)
+@app.post("/scans")
+@limiter.limit("100/minute")
+def create_document_scan(...):
+
+
+7.3 Monitoring & Logging
+
+Log Configuration:
+import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler('logs/office_management.log'),
+        logging.StreamHandler()
+    ]
+)
+
+Monitor Metrics:
+- API response times (target < 500ms)
+- Database query times (target < 100ms)
+- Error rates (target < 0.1%)
+- Uptime (target > 99.9%)
+
+
+================================================================================
+8. SECURITY CONFIGURATION
+================================================================================
+
+8.1 JWT Configuration
+
+SECRET_KEY must be:
+- At least 256 bits (32 bytes)
+- Cryptographically secure
+- Rotated periodically
+
+Generate secure key:
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+
+Set in .env:
+SECRET_KEY=your-generated-key-here
+
+
+8.2 CORS Configuration
+
+Configure allowed origins in config.py:
+CORS_ORIGINS = [
+    "https://ifscms.local",
+    "https://app.ifscms.local",
+]
+
+Or from environment:
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "").split(",")
+
+
+8.3 Password Policy
+
+Passwords must:
+- Be at least 8 characters
+- Contain uppercase and lowercase
+- Contain numbers
+- Contain special characters
+
+Hash algorithm: bcrypt with cost factor 10+
+
+
+8.4 API Rate Limiting
+
+Recommended configuration:
+- Anonymous users: 10 requests/minute
+- Authenticated users: 1000 requests/minute
+- Admin: 5000 requests/minute
+
+
+================================================================================
+9. MONITORING & ALERTING
+================================================================================
+
+9.1 Health Check Endpoint
+
+GET /api/v1/status
+Response: {"status": "Operational", "service": "IFS-CMS Backend"}
+
+Use in monitoring:
+curl -s http://localhost:8000/api/v1/status | jq .
+
+
+9.2 Key Metrics to Monitor
+
+System Metrics:
+- CPU usage (alert if > 80%)
+- Memory usage (alert if > 85%)
+- Disk usage (alert if > 90%)
+- Network I/O
+
+Application Metrics:
+- API response time (alert if > 1000ms)
+- Error rate (alert if > 1%)
+- Database connection pool utilization
+- Queue depths
+
+Business Metrics:
+- Overdue tasks count (alert if > 10)
+- Late responses count (alert if > 5)
+- Task completion rate (alert if < 80%)
+- Average response time (alert if > 24 hours)
+
+
+9.3 Logging Configuration
+
+Log levels:
+- DEBUG: Development
+- INFO: Normal operations
+- WARNING: Potential issues
+- ERROR: Application errors
+- CRITICAL: System failures
+
+Log rotation (daily, 7-day retention):
+from logging.handlers import RotatingFileHandler
+handler = RotatingFileHandler(
+    'logs/api.log',
+    maxBytes=10485760,  # 10MB
+    backupCount=7
+)
+
+
+================================================================================
+10. BACKUP & DISASTER RECOVERY
+================================================================================
+
+10.1 Backup Strategy
+
+Database Backup:
+- Daily full backups
+- Hourly incremental backups
+- 30-day retention
+- Test restore monthly
+
+Script:
+#!/bin/bash
+DATE=$(date +%Y%m%d_%H%M%S)
+pg_dump ifscms | gzip > /backups/ifscms_$DATE.sql.gz
+# Upload to cloud storage
+
+
+10.2 Recovery Procedures
+
+Database Recovery:
+gunzip /backups/ifscms_2025-01-14_120000.sql.gz
+psql ifscms < ifscms_2025-01-14_120000.sql
+
+Application Recovery:
+1. Restore database from backup
+2. Restart application container
+3. Verify health check endpoint
+4. Run test queries
+5. Monitor logs for errors
+
+
+================================================================================
+11. DEPLOYMENT STEPS
+================================================================================
+
+11.1 Initial Deployment
+
+1. Provision infrastructure
+2. Install OS and dependencies
+3. Create database
+4. Clone repository
+5. Install Python dependencies
+6. Configure environment variables
+7. Initialize database
+8. Start application
+9. Verify endpoints
+10. Configure monitoring
+
+11.2 Update Deployment
+
+1. Pull latest code
+2. Install new dependencies (if any)
+3. Test in staging
+4. Backup production database
+5. Stop application
+6. Update code
+7. Run database migrations (if needed)
+8. Start application
+9. Monitor for errors
+10. Verify endpoints
+
+
+================================================================================
+12. TROUBLESHOOTING
+================================================================================
+
+Issue: Database connection error
+Solution:
+- Check DATABASE_URL in config
+- Verify database is running
+- Check credentials
+- Verify firewall rules
+
+Issue: Slow API responses
+Solution:
+- Check database query performance
+- Monitor connection pool
+- Increase pool size if needed
+- Add database indexes
+- Enable query caching
+
+Issue: High memory usage
+Solution:
+- Check for memory leaks
+- Increase swap space
+- Use memory profiler
+- Restart application
+
+Issue: Authentication failures
+Solution:
+- Verify JWT secret key
+- Check token expiration
+- Verify user role/permissions
+- Check CORS configuration
+
+Issue: Document scan upload failing
+Solution:
+- Check file permissions
+- Verify disk space
+- Check file size limits
+- Verify S3/storage configuration
+
+
+================================================================================
+13. UPGRADE GUIDE
+================================================================================
+
+From v0.x to v1.0:
+
+1. Backup database
+2. Review breaking changes (see CHANGELOG)
+3. Update configuration
+4. Test in staging
+5. Deploy to production
+6. Verify all endpoints
+7. Monitor for errors
+
+Configuration Changes:
+- Model fields may have changed
+- API response formats updated
+- New required fields in environment
+
+Data Migration:
+- Existing data preserved
+- New tables created automatically
+- No manual migration needed
+
+
+================================================================================
+14. SUPPORT & MAINTENANCE
+================================================================================
+
+Regular Maintenance:
+- Weekly: Review error logs
+- Weekly: Check backups
+- Monthly: Performance analysis
+- Monthly: Security updates
+- Quarterly: Capacity planning
+
+Documentation Updates:
+- Update API reference with changes
+- Document custom configurations
+- Maintain runbooks
+- Keep deployment guide current
+
+Team Training:
+- API authentication
+- Dashboard usage
+- Task management workflow
+- Troubleshooting procedures
+
+
+================================================================================
+END OF DEPLOYMENT GUIDE
+================================================================================

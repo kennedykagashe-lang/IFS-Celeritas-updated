@@ -1,0 +1,403 @@
+================================================================================
+DOCUMENT DISPATCH & RECEIPT MANAGEMENT - QUICK REFERENCE GUIDE
+================================================================================
+
+================================================================================
+KEY INFORMATION RECORDED
+================================================================================
+
+DISPATCH RECORDS:
+✓ Date dispatched (auto-tracked)
+✓ Client code and name (linked)
+✓ Document name/description
+✓ Document type (TENDER, REPORT, PROPOSAL, CONTRACT, etc.)
+✓ Prepared by (user who prepared)
+✓ Dispatched by (user who dispatched)
+✓ Dispatch method (HAND_DELIVERY, COURIER, EMAIL, POSTAL)
+✓ Recipient name and contact
+✓ Tracking number (if courier/postal)
+✓ Expected receipt date
+✓ Actual receipt date (when confirmed)
+✓ Received by (officer who received)
+✓ Receipt notes
+
+RECEIPT RECORDS:
+✓ Date received (auto-tracked)
+✓ Client code and name (linked)
+✓ Document name/description
+✓ Document type (TENDER, REPORT, PROPOSAL, CONTRACT, etc.)
+✓ Received from (source)
+✓ Receipt method (HAND_DELIVERY, COURIER, EMAIL, POSTAL)
+✓ Received by (officer in charge)
+✓ Sender name and contact
+✓ Document condition (EXCELLENT, GOOD, FAIR, DAMAGED)
+✓ Quantity received
+✓ Filing location and archive date
+✓ Action required status
+
+================================================================================
+API ENDPOINTS - 14 TOTAL
+================================================================================
+
+DISPATCH ENDPOINTS (5):
+  POST   /api/v1/documents/dispatch
+         Create new document dispatch record
+  
+  GET    /api/v1/documents/dispatch
+         List dispatches with filters
+  
+  GET    /api/v1/documents/dispatch/{dispatch_id}
+         Get dispatch details
+  
+  PUT    /api/v1/documents/dispatch/{dispatch_id}
+         Update dispatch before receipt confirmed
+  
+  POST   /api/v1/documents/dispatch/{dispatch_id}/receive
+         Record receipt of dispatched document
+
+RECEIPT ENDPOINTS (4):
+  POST   /api/v1/documents/receipt
+         Record new document receipt
+  
+  GET    /api/v1/documents/receipt
+         List receipts with filters
+  
+  GET    /api/v1/documents/receipt/{receipt_id}
+         Get receipt details
+  
+  PUT    /api/v1/documents/receipt/{receipt_id}
+         Update receipt details and action tracking
+
+FILING ENDPOINT (1):
+  POST   /api/v1/documents/receipt/{receipt_id}/file
+         Record filing location and archive date
+
+TRACKING & ANALYTICS (4):
+  GET    /api/v1/documents/client/{client_id}/summary
+         Get document movement summary for client
+  
+  GET    /api/v1/documents/tracking
+         Get document tracking with journey details
+  
+  GET    /api/v1/documents/pending-receipt
+         List documents awaiting receipt confirmation
+  
+  GET    /api/v1/documents/overdue-receipt
+         List documents past expected receipt date
+
+================================================================================
+CREATE DOCUMENT DISPATCH
+================================================================================
+
+Endpoint: POST /api/v1/documents/dispatch
+Required Role: Admin, Partner, Manager, Senior Associate
+
+Request Body:
+{
+  "client_id": 5,
+  "engagement_id": "A2025-ABC123",
+  "document_name": "Audit Report FY2024",
+  "document_type": "REPORT",
+  "dispatch_destination": "Client Office - Nairobi",
+  "dispatch_method": "HAND_DELIVERY",
+  "prepared_by_user_id": 2,
+  "dispatched_by_user_id": 3,
+  "recipient_name": "John Mwangi",
+  "recipient_contact": "john@client.com",
+  "expected_receipt_date": "2025-11-28T17:00:00Z",
+  "quantity": 1,
+  "document_description": "Audited financial statements with management letter",
+  "reference_number": "AR-2024-001",
+  "tracking_number": "TRK123456"
+}
+
+Response: DocumentDispatchOut
+{
+  "id": 1,
+  "client_id": 5,
+  "engagement_id": "A2025-ABC123",
+  "document_name": "Audit Report FY2024",
+  "document_type": "REPORT",
+  "dispatch_date": "2025-11-27T10:00:00Z",
+  "dispatch_destination": "Client Office - Nairobi",
+  "dispatch_method": "HAND_DELIVERY",
+  "prepared_by_user_id": 2,
+  "dispatched_by_user_id": 3,
+  "status": "DISPATCHED",
+  "actual_receipt_date": null,
+  "received_by_user_id": null,
+  "recipient_name": "John Mwangi",
+  "expected_receipt_date": "2025-11-28T17:00:00Z",
+  "tracking_number": "TRK123456",
+  "created_at": "2025-11-27T10:00:00Z"
+}
+
+================================================================================
+RECORD DOCUMENT RECEIPT
+================================================================================
+
+Endpoint: POST /api/v1/documents/dispatch/{dispatch_id}/receive
+Required Role: Admin, Partner, Manager, Senior Associate
+
+Request Body:
+{
+  "received_by_user_id": 7,
+  "receipt_notes": "Document received in good condition, no issues"
+}
+
+Response: DocumentDispatchOut
+{
+  "status": "RECEIVED",
+  "actual_receipt_date": "2025-11-27T14:30:00Z",
+  "received_by_user_id": 7,
+  "receipt_confirmation_date": "2025-11-27T14:30:00Z"
+}
+
+================================================================================
+CREATE DOCUMENT RECEIPT (FROM EXTERNAL SOURCE)
+================================================================================
+
+Endpoint: POST /api/v1/documents/receipt
+Required Role: Admin, Partner, Manager, Senior Associate
+
+Request Body:
+{
+  "client_id": 5,
+  "engagement_id": "A2025-ABC123",
+  "document_name": "Client Response to Queries",
+  "document_type": "PROPOSAL",
+  "received_from": "Client Office - Nairobi",
+  "receipt_method": "EMAIL",
+  "received_by_user_id": 7,
+  "sender_name": "Jane Smith",
+  "sender_contact": "jane@client.com",
+  "quantity_received": 1,
+  "document_condition": "EXCELLENT",
+  "document_description": "Client's detailed responses to audit queries",
+  "reference_number": "CL-RESP-001",
+  "receipt_notes": "Received via email with PDF attachment",
+  "action_required": true,
+  "action_notes": "Review responses and update working papers"
+}
+
+Response: DocumentReceiptOut
+{
+  "id": 1,
+  "client_id": 5,
+  "document_name": "Client Response to Queries",
+  "receipt_date": "2025-11-27T09:00:00Z",
+  "received_by_user_id": 7,
+  "receipt_status": "RECEIVED",
+  "action_required": true,
+  "created_at": "2025-11-27T09:00:00Z"
+}
+
+================================================================================
+LIST DOCUMENTS WITH FILTERS
+================================================================================
+
+Endpoint: GET /api/v1/documents/dispatch
+Optional Query Parameters:
+  - client_id: Filter by client
+  - status: DISPATCHED, IN_TRANSIT, RECEIVED, RETURNED, LOST
+  - document_type: TENDER, REPORT, PROPOSAL, CONTRACT, etc.
+  - dispatch_method: HAND_DELIVERY, COURIER, EMAIL, POSTAL, OTHER
+  - days_back: Show dispatches from past N days (default 30)
+
+Example:
+GET /api/v1/documents/dispatch?client_id=5&status=DISPATCHED&days_back=60
+
+Response: List of DocumentDispatchOut
+
+================================================================================
+GET DOCUMENT TRACKING
+================================================================================
+
+Endpoint: GET /api/v1/documents/tracking
+Optional Query Parameters:
+  - status: DISPATCHED, IN_TRANSIT, RECEIVED, RETURNED, LOST
+  - days_back: Past N days (default 30)
+
+Response Shows:
+  - dispatch_date: When document was sent
+  - expected_receipt_date: When expected to arrive
+  - actual_receipt_date: When actually received
+  - days_in_transit: How long it took
+  - prepared_by: Who prepared it
+  - dispatched_by: Who sent it
+  - received_by: Who confirmed receipt
+  - tracking_number: Courier/postal tracking
+
+================================================================================
+GET CLIENT DOCUMENT SUMMARY
+================================================================================
+
+Endpoint: GET /api/v1/documents/client/{client_id}/summary
+
+Response: DocumentMovementSummaryOut
+{
+  "client_id": 5,
+  "client_name": "ABC Manufacturing Ltd",
+  "total_dispatched": 15,
+  "total_received": 23,
+  "pending_receipt": 2,
+  "received_documents": 13,
+  "document_types": {
+    "REPORT": 8,
+    "PROPOSAL": 5,
+    "CONTRACT": 2
+  },
+  "by_dispatch_method": {
+    "HAND_DELIVERY": 10,
+    "COURIER": 3,
+    "EMAIL": 2
+  },
+  "by_receipt_method": {
+    "EMAIL": 15,
+    "HAND_DELIVERY": 8
+  },
+  "by_status": {
+    "RECEIVED": 13,
+    "DISPATCHED": 2
+  },
+  "last_dispatch_date": "2025-11-27T10:00:00Z",
+  "last_receipt_date": "2025-11-26T14:30:00Z"
+}
+
+================================================================================
+DISPATCH STATUS FLOW
+================================================================================
+
+DISPATCHED
+  └─> IN_TRANSIT (if using courier/postal)
+        └─> RECEIVED (when receipt confirmed)
+              └─> [DOCUMENT FILED]
+
+Alternative Outcomes:
+  DISPATCHED ─> RETURNED (if undeliverable)
+  DISPATCHED ─> LOST (if tracking shows loss)
+
+================================================================================
+RECEIPT STATUS FLOW
+================================================================================
+
+RECEIVED
+  └─> FILED (when filing location recorded)
+        └─> ARCHIVED (when archived)
+
+Alternative Actions:
+  RECEIVED with action_required=true
+    └─> Action taken by responsible person
+          └─> FILED/ARCHIVED
+
+================================================================================
+FILTERED QUERIES
+================================================================================
+
+1. GET PENDING RECEIPTS (Documents in transit)
+   GET /api/v1/documents/pending-receipt
+   Returns: All dispatches with status DISPATCHED or IN_TRANSIT
+
+2. GET OVERDUE RECEIPTS (Past expected date)
+   GET /api/v1/documents/overdue-receipt
+   Returns: Dispatches where expected_receipt_date has passed
+
+3. GET DOCUMENTS REQUIRING ACTION
+   GET /api/v1/documents/receipt?action_required=true
+   Returns: All receipts with pending actions
+
+4. GET RECENT DOCUMENTS (Last 7 days)
+   GET /api/v1/documents/dispatch?days_back=7
+   Returns: Documents dispatched in last week
+
+================================================================================
+DOCUMENT TYPES
+================================================================================
+
+Supported document types:
+  - TENDER: Tender documentation
+  - REPORT: Audit/engagement reports
+  - PROPOSAL: Proposals and quotes
+  - CONTRACT: Agreements and contracts
+  - COMPLIANCE: Regulatory filings
+  - SUPPORT: Supporting documentation
+  - OTHER: Other document types
+
+================================================================================
+DISPATCH METHODS
+================================================================================
+
+  - HAND_DELIVERY: Direct hand delivery
+  - COURIER: Courier service
+  - EMAIL: Email delivery
+  - EMAIL_WITH_RECEIPT: Email with read receipt
+  - POSTAL: Regular mail service
+  - OTHER: Other delivery method
+
+================================================================================
+AUTHENTICATION
+================================================================================
+
+All endpoints require JWT token in Authorization header:
+Authorization: Bearer {your_jwt_token}
+
+Obtain token: POST /api/v1/auth/token
+{
+  "email": "user@firm.com",
+  "password": "your_password"
+}
+
+================================================================================
+ERROR RESPONSES
+================================================================================
+
+404 Not Found:
+{
+  "detail": "Client not found" | "Dispatch not found" | "Receipt not found"
+}
+
+400 Bad Request:
+{
+  "detail": "Cannot edit dispatch after receipt confirmed"
+}
+
+403 Forbidden:
+{
+  "detail": "Not authorized to perform this action"
+}
+
+================================================================================
+COMMON USE CASES
+================================================================================
+
+1. DISPATCH AUDIT REPORT TO CLIENT
+   POST /api/v1/documents/dispatch
+   - document_type: REPORT
+   - dispatch_method: HAND_DELIVERY or COURIER
+   - expected_receipt_date: Set to next working day
+
+2. RECEIVE CLIENT DOCUMENTATION
+   POST /api/v1/documents/receipt
+   - received_from: Client Office
+   - receipt_method: EMAIL
+   - action_required: true if needs review
+
+3. TRACK DOCUMENT JOURNEY
+   GET /api/v1/documents/tracking
+   Shows complete dispatch to receipt timeline
+
+4. MONITOR PENDING DOCUMENTS
+   GET /api/v1/documents/pending-receipt
+   Identify documents still in transit
+
+5. ARCHIVE RECEIVED DOCUMENTS
+   POST /api/v1/documents/receipt/{receipt_id}/file
+   Record filing location and archive date
+
+6. ANALYZE CLIENT DOCUMENT ACTIVITY
+   GET /api/v1/documents/client/{client_id}/summary
+   Get comprehensive statistics per client
+
+================================================================================
+END OF QUICK REFERENCE
+================================================================================

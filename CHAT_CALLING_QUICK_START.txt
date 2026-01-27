@@ -1,0 +1,687 @@
+================================================================================
+IFS CELERITAS - CHAT & CALLING MODULE - QUICK START GUIDE
+================================================================================
+Get started with chat and calling features in 15 minutes!
+
+Version: 1.0.0
+Last Updated: November 27, 2025
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. Installation (2 minutes)
+2. Start the Server (2 minutes)
+3. Create Your First Chat Room (2 minutes)
+4. Send Messages (2 minutes)
+5. Make Your First Call (2 minutes)
+6. Common Operations (3 minutes)
+7. Troubleshooting
+8. Next Steps
+
+================================================================================
+1. INSTALLATION (2 MINUTES)
+================================================================================
+
+Step 1: Check Python version
+────────────────────────────
+python --version  # Should be 3.8+
+
+Step 2: Clone repository
+────────────────────────
+git clone https://github.com/ifscms/ifscms.git
+cd ifscms
+
+Step 3: Create virtual environment
+──────────────────────────────────
+python -m venv venv
+venv\Scripts\activate  # Windows
+# or
+source venv/bin/activate  # Linux/Mac
+
+Step 4: Install dependencies
+──────────────────────────────
+pip install -r requirements.txt
+
+Step 5: Create .env file
+─────────────────────────
+Create file: .env
+
+DATABASE_URL=sqlite:///./ifscms.db
+SECRET_KEY=dev-secret-key-change-for-production
+DEBUG=true
+
+Step 6: Done!
+──────────────
+You're ready to start the server.
+
+
+================================================================================
+2. START THE SERVER (2 MINUTES)
+================================================================================
+
+Run the application:
+────────────────────
+uvicorn main:app --reload
+
+You should see:
+  INFO:     Uvicorn running on http://127.0.0.1:8000
+
+Access the API:
+────────────────
+- API Documentation: http://localhost:8000/docs
+- Interactive testing: http://localhost:8000/redoc
+- Health check: http://localhost:8000/health
+
+Default admin user:
+─────────────────────
+Email: admin@ifscms.local
+Password: admin_password_123
+
+Login to get token:
+────────────────────
+POST http://localhost:8000/api/v1/auth/token
+
+Body (form data):
+  username: admin@ifscms.local
+  password: admin_password_123
+
+Response:
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer",
+  "expires_in": 1800
+}
+
+Save your token for next steps!
+
+
+================================================================================
+3. CREATE YOUR FIRST CHAT ROOM (2 MINUTES)
+================================================================================
+
+Using curl:
+────────────
+TOKEN="your-access-token-from-step-2"
+
+curl -X POST "http://localhost:8000/api/v1/chat/rooms" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "room_name": "Project Alpha Team",
+    "description": "Chat room for our team",
+    "room_type": "team",
+    "allow_document_sharing": true,
+    "allow_voice_calls": true,
+    "allow_video_calls": true
+  }'
+
+Response:
+{
+  "id": 42,
+  "room_code": "ROOM-2025-ABC123",
+  "room_name": "Project Alpha Team",
+  "member_count": 1,
+  ...
+}
+
+Note: Save the room ID (42) for next step!
+
+
+Using Python:
+──────────────
+import requests
+
+TOKEN = "your-access-token"
+BASE_URL = "http://localhost:8000/api/v1/chat"
+
+response = requests.post(
+    f"{BASE_URL}/rooms",
+    headers={"Authorization": f"Bearer {TOKEN}"},
+    json={
+        "room_name": "Project Team",
+        "description": "Our team chat",
+        "room_type": "team"
+    }
+)
+
+room = response.json()
+print(f"Room created: {room['id']}")
+
+
+Using JavaScript/Fetch:
+────────────────────────
+const token = "your-access-token";
+const baseUrl = "http://localhost:8000/api/v1/chat";
+
+const response = await fetch(`${baseUrl}/rooms`, {
+  method: "POST",
+  headers: {
+    "Authorization": `Bearer ${token}`,
+    "Content-Type": "application/json"
+  },
+  body: JSON.stringify({
+    "room_name": "Project Team",
+    "description": "Our team chat",
+    "room_type": "team"
+  })
+});
+
+const room = await response.json();
+console.log(`Room created: ${room.id}`);
+
+
+================================================================================
+4. SEND MESSAGES (2 MINUTES)
+================================================================================
+
+Send a message to your room:
+─────────────────────────────
+TOKEN="your-access-token"
+ROOM_ID=42  # From previous step
+
+curl -X POST "http://localhost:8000/api/v1/chat/rooms/$ROOM_ID/messages" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sender_user_id": 1,
+    "message_text": "Hello team! Welcome to our chat room.",
+    "message_type": "text"
+  }'
+
+Response:
+{
+  "id": 1001,
+  "room_id": 42,
+  "sender_user_id": 1,
+  "message_text": "Hello team! Welcome to our chat room.",
+  "sent_date": "2025-11-27T14:35:00Z",
+  "reaction_count": 0
+}
+
+Get all messages in room:
+──────────────────────────
+curl -X GET "http://localhost:8000/api/v1/chat/rooms/$ROOM_ID/messages" \
+  -H "Authorization: Bearer $TOKEN"
+
+Response:
+[
+  {
+    "id": 1001,
+    "sender_user_id": 1,
+    "message_text": "Hello team!",
+    "sent_date": "2025-11-27T14:35:00Z"
+  }
+]
+
+Add emoji reaction:
+────────────────────
+MESSAGE_ID=1001
+
+curl -X POST "http://localhost:8000/api/v1/chat/messages/$MESSAGE_ID/reactions" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "emoji": "👍",
+    "user_id": 1
+  }'
+
+Edit your message:
+────────────────────
+curl -X PUT "http://localhost:8000/api/v1/chat/messages/$MESSAGE_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message_text": "Updated message content"
+  }'
+
+Delete a message:
+──────────────────
+curl -X DELETE "http://localhost:8000/api/v1/chat/messages/$MESSAGE_ID" \
+  -H "Authorization: Bearer $TOKEN"
+
+
+================================================================================
+5. MAKE YOUR FIRST CALL (2 MINUTES)
+================================================================================
+
+Initiate a video call:
+──────────────────────
+TOKEN="your-access-token"
+
+curl -X POST "http://localhost:8000/api/v1/chat/calls/initiate" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "initiator_user_id": 1,
+    "recipient_user_id": 2,
+    "call_type": "video"
+  }'
+
+Response:
+{
+  "id": 9001,
+  "call_code": "CALL-2025-XYZ789",
+  "initiator_user_id": 1,
+  "recipient_user_id": 2,
+  "call_type": "video",
+  "status": "RINGING",
+  "initiated_date": "2025-11-27T14:35:00Z"
+}
+
+Recipient accepts call:
+────────────────────────
+CALL_ID=9001
+
+curl -X PUT "http://localhost:8000/api/v1/chat/calls/$CALL_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "status": "ACCEPTED"
+  }'
+
+Get call history:
+──────────────────
+curl -X GET "http://localhost:8000/api/v1/chat/calls/history" \
+  -H "Authorization: Bearer $TOKEN"
+
+Response:
+[
+  {
+    "id": 9001,
+    "other_user_name": "User 2",
+    "call_type": "video",
+    "status": "ACCEPTED",
+    "duration_seconds": 240,
+    "call_quality": "EXCELLENT"
+  }
+]
+
+Log call quality (after call ends):
+───────────────────────────────────
+curl -X POST "http://localhost:8000/api/v1/chat/calls/$CALL_ID/quality-metrics" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "quality_rating": "EXCELLENT",
+    "audio_quality": "clear",
+    "video_quality": "hd",
+    "connection_quality": "stable"
+  }'
+
+
+================================================================================
+6. COMMON OPERATIONS (3 MINUTES)
+================================================================================
+
+6.1 Direct Messaging
+──────────────────────
+Send private message to another user:
+
+curl -X POST "http://localhost:8000/api/v1/chat/direct-messages" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "sender_user_id": 1,
+    "recipient_user_id": 2,
+    "message_text": "Hi, got a minute?"
+  }'
+
+Get conversation history:
+curl -X GET "http://localhost:8000/api/v1/chat/direct-messages/2" \
+  -H "Authorization: Bearer $TOKEN"
+
+List all conversations:
+curl -X GET "http://localhost:8000/api/v1/chat/direct-messages" \
+  -H "Authorization: Bearer $TOKEN"
+
+
+6.2 File Sharing
+──────────────────
+Upload file to message:
+
+curl -X POST "http://localhost:8000/api/v1/chat/messages/1001/attachments" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@audit_report.pdf"
+
+Response includes attachment ID and download URL.
+
+List files in room:
+curl -X GET "http://localhost:8000/api/v1/chat/rooms/42/documents" \
+  -H "Authorization: Bearer $TOKEN"
+
+Download file:
+curl -X GET "http://localhost:8000/api/v1/chat/attachments/7001/download" \
+  -H "Authorization: Bearer $TOKEN" \
+  --output my_file.pdf
+
+
+6.3 Presence Status
+─────────────────────
+Set status to online:
+
+curl -X POST "http://localhost:8000/api/v1/chat/presence/1/online" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"device_type": "desktop"}'
+
+Set status to away:
+curl -X POST "http://localhost:8000/api/v1/chat/presence/1/away" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"reason": "Lunch break"}'
+
+Set status to busy:
+curl -X POST "http://localhost:8000/api/v1/chat/presence/1/busy" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"is_in_call": true}'
+
+Get current status:
+curl -X GET "http://localhost:8000/api/v1/chat/presence/1" \
+  -H "Authorization: Bearer $TOKEN"
+
+Get online users:
+curl -X GET "http://localhost:8000/api/v1/chat/presence/online-users" \
+  -H "Authorization: Bearer $TOKEN"
+
+
+6.4 Room Management
+─────────────────────
+Add user to room:
+
+curl -X POST "http://localhost:8000/api/v1/chat/rooms/42/members" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"user_id": 3, "member_role": "MEMBER"}'
+
+List room members:
+curl -X GET "http://localhost:8000/api/v1/chat/rooms/42/members" \
+  -H "Authorization: Bearer $TOKEN"
+
+Remove user from room:
+curl -X DELETE "http://localhost:8000/api/v1/chat/rooms/42/members/3" \
+  -H "Authorization: Bearer $TOKEN"
+
+Leave room:
+curl -X POST "http://localhost:8000/api/v1/chat/rooms/42/leave" \
+  -H "Authorization: Bearer $TOKEN"
+
+List your rooms:
+curl -X GET "http://localhost:8000/api/v1/chat/rooms" \
+  -H "Authorization: Bearer $TOKEN"
+
+Update room settings:
+curl -X PUT "http://localhost:8000/api/v1/chat/rooms/42" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "room_name": "New Room Name",
+    "allow_voice_calls": false
+  }'
+
+
+6.5 Search & Discovery
+──────────────────────
+Search messages:
+
+curl -X GET "http://localhost:8000/api/v1/chat/search?query=important" \
+  -H "Authorization: Bearer $TOKEN"
+
+Search documents:
+curl -X GET "http://localhost:8000/api/v1/chat/search/documents?query=pdf" \
+  -H "Authorization: Bearer $TOKEN"
+
+Get dashboard:
+curl -X GET "http://localhost:8000/api/v1/chat/dashboard" \
+  -H "Authorization: Bearer $TOKEN"
+
+
+================================================================================
+7. WEBSOCKET REAL-TIME MESSAGING
+================================================================================
+
+Connect to WebSocket:
+──────────────────────
+WebSocket URL: ws://localhost:8000/api/v1/chat/ws/1
+
+JavaScript example:
+const ws = new WebSocket(
+  'ws://localhost:8000/api/v1/chat/ws/1'
+);
+
+ws.onopen = () => {
+  console.log('Connected to chat');
+};
+
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  console.log('Received:', message);
+  
+  if (message.type === 'call_incoming') {
+    // Show incoming call notification
+  } else if (message.type === 'user_typing') {
+    // Show typing indicator
+  }
+};
+
+// Send typing indicator
+ws.send(JSON.stringify({
+  type: 'typing',
+  room_id: 42
+}));
+
+// Send presence update
+ws.send(JSON.stringify({
+  type: 'presence_update',
+  status: 'online'
+}));
+
+
+================================================================================
+8. TROUBLESHOOTING
+================================================================================
+
+Issue: "Unauthorized" error (401)
+─────────────────────────────────
+- Token may be expired (30 min default)
+- Get new token: POST /api/v1/auth/token
+- Add token to Authorization header: Bearer {token}
+
+
+Issue: "Room not found" error (404)
+────────────────────────────────────
+- Room ID may be wrong
+- List your rooms: GET /api/v1/chat/rooms
+- Copy correct ID from response
+
+
+Issue: WebSocket connection refused
+──────────────────────────────────────
+- Check server is running: http://localhost:8000/health
+- Verify WebSocket URL format
+- Try different user ID
+
+
+Issue: File upload fails
+─────────────────────────
+- File size limit: 100 MB
+- Check upload directory has write permissions
+- Try smaller file first
+
+
+Issue: Message not sent
+────────────────────────
+- Verify you're in the room
+- Message text max 5,000 characters
+- Check for validation errors in response
+
+
+Issue: Call not connecting
+───────────────────────────
+- Verify recipient user_id is correct
+- Check if recipient is online
+- Verify call type (video, voice)
+- Check browser camera/microphone permissions
+
+
+Got stuck?
+───────────
+1. Check API docs: http://localhost:8000/docs
+2. Review error message for hints
+3. Check application logs for details
+4. Try with curl first, then integrate into code
+
+
+================================================================================
+9. NEXT STEPS
+================================================================================
+
+9.1 Explore the API
+─────────────────────
+Visit: http://localhost:8000/docs
+
+Try endpoints interactively:
+- Click "Try it out" button
+- Enter parameters
+- Click "Execute"
+- See response
+
+All endpoints documented with examples!
+
+
+9.2 Read Full Documentation
+──────────────────────────────
+- CHAT_CALLING_API.txt - Complete API reference
+- CHAT_CALLING_DEPLOYMENT.txt - Production setup
+- chat_calling.py - Source code with comments
+
+
+9.3 Integrate with Your App
+──────────────────────────────
+Start building! Examples:
+
+Python:
+import requests
+token = "your-token"
+response = requests.get(
+  "http://localhost:8000/api/v1/chat/rooms",
+  headers={"Authorization": f"Bearer {token}"}
+)
+
+JavaScript:
+const token = "your-token";
+const response = await fetch(
+  "http://localhost:8000/api/v1/chat/rooms",
+  {
+    headers: {
+      "Authorization": `Bearer ${token}`
+    }
+  }
+);
+
+
+9.4 Enable More Features
+──────────────────────────
+- Redis caching: Add REDIS_URL to .env
+- File storage to S3: Add AWS credentials
+- Email notifications: Add SMTP settings
+- See DEPLOYMENT.txt for details
+
+
+9.5 Create Test Users
+───────────────────────
+Default admin already created. For testing:
+
+Python:
+from security import hash_password
+from models import User
+from database import SessionLocal
+
+db = SessionLocal()
+user = User(
+    email="testuser@example.com",
+    hashed_password=hash_password("password123"),
+    role="Manager",
+    department="Audit",
+    is_active=True
+)
+db.add(user)
+db.commit()
+
+Then login with:
+email: testuser@example.com
+password: password123
+
+
+9.6 Deploy to Production
+──────────────────────────
+When ready for production:
+1. Follow CHAT_CALLING_DEPLOYMENT.txt
+2. Use PostgreSQL (not SQLite)
+3. Configure SSL/HTTPS
+4. Set up backups
+5. Configure monitoring
+6. Test thoroughly
+
+
+================================================================================
+QUICK REFERENCE
+================================================================================
+
+Most Common Endpoints:
+
+Login:
+  POST /api/v1/auth/token
+
+Chat Rooms:
+  POST /api/v1/chat/rooms              (create)
+  GET /api/v1/chat/rooms               (list)
+  GET /api/v1/chat/rooms/{id}          (details)
+  PUT /api/v1/chat/rooms/{id}          (update)
+  POST /api/v1/chat/rooms/{id}/members (add user)
+
+Messages:
+  POST /api/v1/chat/rooms/{id}/messages (send)
+  GET /api/v1/chat/rooms/{id}/messages  (list)
+  PUT /api/v1/chat/messages/{id}        (edit)
+  DELETE /api/v1/chat/messages/{id}     (delete)
+
+Direct Messages:
+  POST /api/v1/chat/direct-messages       (send)
+  GET /api/v1/chat/direct-messages/{id}   (list)
+
+Calls:
+  POST /api/v1/chat/calls/initiate      (start call)
+  PUT /api/v1/chat/calls/{id}           (accept/decline)
+  GET /api/v1/chat/calls/history        (history)
+
+Presence:
+  GET /api/v1/chat/presence/{id}        (status)
+  PUT /api/v1/chat/presence/{id}        (update)
+
+WebSocket:
+  WS /api/v1/chat/ws/{user_id}          (real-time)
+
+
+Default Credentials:
+  Email: admin@ifscms.local
+  Password: admin_password_123
+
+API Documentation: http://localhost:8000/docs
+Server Health: http://localhost:8000/health
+
+
+================================================================================
+NEED HELP?
+================================================================================
+
+Email: support@ifscms.com
+Docs: https://docs.ifscms.com/chat
+GitHub: https://github.com/ifscms/ifscms
+Slack: #ifscms-chat-support
+
+
+================================================================================
+HAPPY CHATTING! 🚀
+================================================================================
+You now have everything to get started with IFS Celeritas Chat & Calling.

@@ -1,0 +1,719 @@
+================================================================================
+OFFICE MANAGEMENT MODULE - API REFERENCE
+================================================================================
+
+Document Scanning & Daily Operations Tracking System
+
+Version: 1.0
+Module: office_management.py
+Endpoints: 20+
+Database Models: 5 (DocumentScan, DocumentShare, OfficeManagementTask, AIReminder, OfficeOperationMetrics)
+
+
+================================================================================
+1. SYSTEM OVERVIEW
+================================================================================
+
+The Office Management module provides comprehensive tracking of document-related
+work and daily office operations. It serves as the foundation for the office
+management system and tracks:
+
+1. Document Scanning - Records when received documents are scanned
+2. Document Sharing - Tracks sharing of scanned docs with team members
+3. Task Management - Manages document-related tasks with AI-powered tracking
+4. AI Reminders - Automatic reminders for pending/overdue tasks
+5. Daily Metrics - Track office efficiency and response times
+
+Key Features:
+- Document receipt and scanning workflow
+- Task assignment with deadline tracking
+- AI-powered late response detection
+- Escalation management (4 levels)
+- Comprehensive dashboard with real-time metrics
+- Analytics and trending analysis
+
+
+================================================================================
+2. DATABASE MODELS
+================================================================================
+
+2.1 DocumentScan
+Purpose: Record document scanning by team member
+Fields:
+  - id (int): Primary key
+  - receipt_id (int, FK): Links to DocumentReceipt
+  - client_id (int, FK): Client being served
+  - engagement_id (str, FK): Related engagement
+  - scan_date (datetime): When scanned
+  - scanned_by_user_id (int, FK): Who scanned the document
+  - document_name (str): Name of scanned document
+  - document_type (str): Type (Invoice, PO, Report, etc.)
+  - scan_quality (str): EXCELLENT, GOOD, FAIR, POOR
+  - page_count (int): Number of pages scanned
+  - file_size_mb (float): Size of scan file
+  - scan_file_url (str): Path/URL to scanned file
+  - ocr_enabled (bool): Whether OCR was applied
+  - extracted_text (str): Text extracted via OCR
+  - status (str): SCANNED, SHARED, ACKNOWLEDGED, IN_PROGRESS, COMPLETED
+  - created_at, updated_at (datetime): Audit timestamps
+
+Relationships:
+  - receipt: DocumentReceipt (parent)
+  - client: Client
+  - engagement: Engagement
+  - scanned_by: User (who performed scan)
+
+
+2.2 DocumentShare
+Purpose: Track sharing of scanned document with team member
+Fields:
+  - id (int): Primary key
+  - scan_id (int, FK): Links to DocumentScan
+  - receipt_id (int, FK): Links to DocumentReceipt
+  - client_id (int, FK): Client
+  - engagement_id (str, FK): Related engagement
+  - shared_date (datetime): When shared
+  - shared_by_user_id (int, FK): Who shared it
+  - shared_with_user_id (int, FK): Recipient
+  - document_name, document_type (str): Document details
+  - client_name (str): Quick reference
+  - engagement_code (str): For tracking
+  - task_description (str): What needs to be done
+  - task_priority (str): LOW, NORMAL, HIGH, URGENT
+  - task_category (str): REVIEW, APPROVAL, ACTION, INFORMATION, OTHER
+  - expected_response_date (datetime): When response expected
+  - expected_response_time_hours (int): Hours until due
+  - status (str): SHARED, ACKNOWLEDGED, IN_PROGRESS, COMPLETED, OVERDUE, ESCALATED
+  - acknowledgement_date (datetime): When recipient acknowledged
+  - response_date (datetime): When response received
+  - time_to_response_hours (float): Actual hours taken
+  - response_was_late (bool): Whether response was late
+  - ai_reminder_count (int): Number of reminders sent
+  - ai_escalation_triggered (bool): Whether escalation occurred
+  - created_at, updated_at (datetime): Audit timestamps
+
+Relationships:
+  - scan: DocumentScan
+  - receipt: DocumentReceipt
+  - client: Client
+  - engagement: Engagement
+  - shared_by, shared_with: User
+  - updated_by: User
+
+
+2.3 OfficeManagementTask
+Purpose: Track office tasks with AI-powered management
+Fields:
+  - id (int): Primary key
+  - share_id (int, FK, nullable): Links to DocumentShare
+  - client_id (int, FK, nullable): Client
+  - engagement_id (str, FK, nullable): Related engagement
+  - task_code (str, unique): Generated code (TASK-2025-00001)
+  - task_type (str): DOCUMENT_REVIEW, DOCUMENT_APPROVAL, DOCUMENT_ACTION, FOLLOW_UP, OTHER
+  - task_title (str): Brief description
+  - task_description (str): Detailed description
+  - assigned_to_user_id (int, FK): Assignee
+  - assigned_by_user_id (int, FK): Who assigned it
+  - assignment_date (datetime): When assigned
+  - start_date, due_date (datetime): Schedule
+  - estimated_hours (float): Estimated time
+  - priority (str): LOW, NORMAL, HIGH, URGENT, CRITICAL
+  - is_urgent (bool): Urgent flag
+  - status (str): ASSIGNED, ACKNOWLEDGED, IN_PROGRESS, COMPLETED, OVERDUE, ESCALATED, CANCELLED
+  - progress_percentage (int): 0-100%
+  - ai_status_check_count (int): Times AI checked
+  - ai_prediction_late (bool): AI predicts late
+  - reminder_count (int): Reminders sent
+  - escalation_triggered (bool): Escalation occurred
+  - escalation_level (int): 0=none, 1=reminder, 2=manager alert, 3=escalation
+  - completion_date (datetime): When completed
+  - actual_hours (float): Actual time spent
+  - created_at, updated_at (datetime): Audit timestamps
+
+Relationships:
+  - share: DocumentShare
+  - client: Client
+  - engagement: Engagement
+  - assigned_to, assigned_by, escalated_to: User
+
+
+2.4 AIReminder
+Purpose: Track AI-generated reminders and escalations
+Fields:
+  - id (int): Primary key
+  - task_id (int, FK): Related task
+  - share_id (int, FK, nullable): Related share
+  - reminder_date (datetime): When reminder created
+  - reminder_type (str): FIRST_REMINDER, SECOND_REMINDER, ESCALATION, URGENT_ALERT
+  - reminder_message (str): Message sent
+  - sent_to_user_id (int, FK): Recipient
+  - sent_by_ai (bool): Generated by AI
+  - is_escalation (bool): Is escalation
+  - escalation_reason (str): Why escalated
+  - escalated_to_user_id (int, FK): Manager escalated to
+  - acknowledged (bool): Whether acknowledged
+  - acknowledgement_date (datetime): When acknowledged
+  - action_taken (bool): Whether action taken
+  - action_date (datetime): When action taken
+  - created_at (datetime): Created timestamp
+
+Relationships:
+  - task: OfficeManagementTask
+  - share: DocumentShare
+  - sent_to, escalated_to: User
+
+
+2.5 OfficeOperationMetrics
+Purpose: Daily metrics tracking office efficiency
+Fields:
+  - id (int): Primary key
+  - metric_date (datetime): Date of metrics
+  - documents_received_count (int): Total received
+  - documents_scanned_count (int): Total scanned
+  - documents_shared_count (int): Total shared
+  - tasks_created_count (int): Tasks created
+  - tasks_completed_count (int): Tasks completed on time
+  - tasks_overdue_count (int): Overdue tasks
+  - avg_response_time_hours (float): Average response time
+  - on_time_response_percentage (float): % on-time
+  - late_response_count (int): Number late
+  - reminders_sent_count (int): Reminders sent
+  - escalations_triggered_count (int): Escalations
+  - ai_insights (str): AI analysis
+  - bottleneck_areas (str): Areas needing improvement
+  - high_performers (str): Top performers (JSON)
+  - needs_attention (str): Items needing attention
+  - created_at, updated_at (datetime): Timestamps
+
+
+================================================================================
+3. API ENDPOINTS
+================================================================================
+
+BASE URL: /api/v1/office-management
+
+---
+3.1 DOCUMENT SCANNING ENDPOINTS
+---
+
+POST /scans
+Description: Create a new document scan record
+Authentication: Required (Partner, Manager, Senior Associate, Associate)
+Body:
+{
+  "receipt_id": 1,
+  "client_id": 1,
+  "engagement_id": "A2025-ABC1",
+  "scanned_by_user_id": 5,
+  "document_name": "Invoice #001",
+  "document_type": "Invoice",
+  "document_description": "Monthly invoice from supplier",
+  "page_count": 5,
+  "scan_quality": "GOOD",
+  "file_size_mb": 2.5,
+  "scan_file_url": "/scans/invoice_001.pdf",
+  "ocr_enabled": true,
+  "extracted_text": "...",
+  "scanning_notes": "Good quality scan"
+}
+Response: DocumentScanOut (201)
+Errors: 404 (receipt/client/engagement not found), 422 (validation error)
+
+
+GET /scans
+Description: List document scans with filtering
+Authentication: Required
+Query Parameters:
+  - client_id (int, optional): Filter by client
+  - engagement_id (str, optional): Filter by engagement
+  - status (str, optional): Filter by status
+  - skip (int, default=0): Pagination offset
+  - limit (int, default=50, max=100): Page size
+Response: List[DocumentScanOut] (200)
+
+
+GET /scans/{scan_id}
+Description: Get detailed scan information
+Authentication: Required
+Response: DocumentScanOut (200)
+Errors: 404 (scan not found)
+
+
+PUT /scans/{scan_id}
+Description: Update document scan
+Authentication: Required
+Body: DocumentScanUpdate
+Response: DocumentScanOut (200)
+Errors: 404 (scan not found)
+
+
+---
+3.2 DOCUMENT SHARING ENDPOINTS
+---
+
+POST /shares
+Description: Share scanned document with team member
+Authentication: Required (Partner, Manager, Senior Associate)
+Body:
+{
+  "scan_id": 1,
+  "receipt_id": 1,
+  "client_id": 1,
+  "engagement_id": "A2025-ABC1",
+  "shared_by_user_id": 5,
+  "shared_with_user_id": 7,
+  "document_name": "Invoice #001",
+  "document_type": "Invoice",
+  "client_name": "Client Inc",
+  "engagement_code": "A2025-ABC1",
+  "task_description": "Review and approve",
+  "task_priority": "HIGH",
+  "task_category": "APPROVAL",
+  "expected_response_time_hours": 24,
+  "expected_response_date": "2025-01-15T17:00:00"
+}
+Response: DocumentShareOut (201)
+Errors: 404 (scan/receipt/user not found), 400 (validation error)
+
+
+GET /shares
+Description: List document shares with filtering
+Authentication: Required
+Query Parameters:
+  - client_id (int, optional): Filter by client
+  - status (str, optional): Filter by status
+  - shared_with_user_id (int, optional): Filter by recipient
+  - engagement_code (str, optional): Filter by engagement code
+  - skip, limit: Pagination
+Response: List[DocumentShareOut] (200)
+
+
+GET /shares/{share_id}
+Description: Get detailed share information
+Authentication: Required
+Response: DocumentShareOut (200)
+Errors: 404 (share not found)
+
+
+PUT /shares/{share_id}
+Description: Update document share (status, response, etc.)
+Authentication: Required
+Body: DocumentShareUpdate
+Response: DocumentShareOut (200)
+Errors: 404 (share not found)
+
+
+POST /shares/{share_id}/acknowledge
+Description: Acknowledge receipt of shared document
+Authentication: Required
+Query Parameters:
+  - acknowledgement_notes (str, optional): Recipient's notes
+Response: DocumentShareOut (200)
+Errors: 404 (share not found)
+
+
+---
+3.3 TASK MANAGEMENT ENDPOINTS
+---
+
+POST /tasks
+Description: Create office management task
+Authentication: Required (Partner, Manager)
+Body:
+{
+  "share_id": 1,
+  "client_id": 1,
+  "engagement_id": "A2025-ABC1",
+  "task_type": "DOCUMENT_REVIEW",
+  "task_title": "Review client invoice",
+  "task_description": "Review and validate invoice details",
+  "assigned_to_user_id": 7,
+  "assigned_by_user_id": 5,
+  "start_date": "2025-01-14T09:00:00",
+  "due_date": "2025-01-15T17:00:00",
+  "estimated_hours": 2.5,
+  "priority": "HIGH",
+  "is_urgent": false,
+  "tags": "invoice,review",
+  "department": "Audit"
+}
+Response: OfficeManagementTaskOut (201)
+Errors: 404 (assignee not found), 400 (validation error)
+
+
+GET /tasks
+Description: List office management tasks with filtering
+Authentication: Required
+Query Parameters:
+  - assigned_to_user_id (int, optional): Filter by assignee
+  - status (str, optional): Filter by status
+  - priority (str, optional): Filter by priority
+  - task_type (str, optional): Filter by task type
+  - engagement_id (str, optional): Filter by engagement
+  - show_overdue (bool, optional): Show only overdue
+  - skip, limit: Pagination
+Response: List[OfficeManagementTaskOut] (200)
+
+
+GET /tasks/{task_id}
+Description: Get detailed task information
+Authentication: Required
+Response: OfficeManagementTaskOut (200)
+Errors: 404 (task not found)
+
+
+PUT /tasks/{task_id}
+Description: Update office management task
+Authentication: Required
+Body: OfficeManagementTaskUpdate
+Response: OfficeManagementTaskOut (200)
+Errors: 404 (task not found), 400 (invalid progress percentage)
+
+
+POST /tasks/{task_id}/complete
+Description: Mark task as complete
+Authentication: Required
+Body:
+{
+  "completion_notes": "Task completed successfully",
+  "actual_hours": 2.5
+}
+Response: OfficeManagementTaskOut (200)
+Errors: 404 (task not found)
+
+
+---
+3.4 AI REMINDER & ESCALATION ENDPOINTS
+---
+
+POST /reminders
+Description: Create AI-generated reminder
+Authentication: Required (Partner, Manager, Admin)
+Body:
+{
+  "task_id": 1,
+  "share_id": 1,
+  "sent_to_user_id": 7,
+  "reminder_type": "FIRST_REMINDER",
+  "reminder_message": "Please complete your assigned task",
+  "sent_by_ai": true,
+  "is_escalation": false,
+  "escalation_reason": "",
+  "escalated_to_user_id": null
+}
+Response: AIReminderOut (201)
+Errors: 404 (task/user not found)
+
+
+GET /reminders
+Description: List AI reminders with filtering
+Authentication: Required
+Query Parameters:
+  - sent_to_user_id (int, optional): Filter by recipient
+  - task_id (int, optional): Filter by task
+  - reminder_type (str, optional): Filter by type
+  - acknowledged (bool, optional): Filter by acknowledgement
+  - skip, limit: Pagination
+Response: List[AIReminderOut] (200)
+
+
+PUT /reminders/{reminder_id}
+Description: Update AI reminder (acknowledge, mark action)
+Authentication: Required
+Body: AIReminderUpdate
+Response: AIReminderOut (200)
+Errors: 404 (reminder not found)
+
+
+GET /reminders/pending/{user_id}
+Description: Get unacknowledged reminders for user
+Authentication: Required
+Response: List[AIReminderOut] (200)
+
+
+GET /reminders/escalations
+Description: Get all escalated reminders
+Authentication: Required (Partner, Manager, Admin)
+Query Parameters:
+  - skip, limit: Pagination
+Response: List[AIReminderOut] (200)
+
+
+---
+3.5 DASHBOARD & ANALYTICS ENDPOINTS
+---
+
+GET /dashboard
+Description: Get complete office management dashboard
+Authentication: Required (Partner, Manager, Senior Associate)
+Response: OfficeManagementDashboardOut (200)
+Returns:
+  - date: Current timestamp
+  - metrics: Daily metrics
+  - pending_tasks: List of pending tasks
+  - overdue_tasks: List of overdue tasks
+  - late_responses: List of late document responses
+  - recent_scans: Recently scanned documents
+  - pending_reminders: Unacknowledged reminders
+  - task_summary: Summary statistics
+  - critical_alerts: High-priority alerts
+
+
+GET /metrics/daily
+Description: Get daily metrics for specific date
+Authentication: Required (Partner, Manager)
+Query Parameters:
+  - date (str, optional): Date in YYYY-MM-DD format (defaults to today)
+Response: OfficeOperationMetricsOut (200)
+Errors: 404 (metrics not found), 400 (invalid date format)
+
+
+GET /metrics/analytics
+Description: Get analytics and trends over period
+Authentication: Required (Partner, Manager)
+Query Parameters:
+  - days (int, default=7, range=1-90): Period to analyze
+Response: Dictionary with analytics data (200)
+Returns:
+  - period_days: Number of days analyzed
+  - total_documents_scanned: Count
+  - total_documents_shared: Count
+  - total_tasks_created: Count
+  - total_tasks_completed: Count
+  - avg_response_time_hours: Hours
+  - on_time_response_percentage: Percentage
+  - total_reminders_sent: Count
+  - total_escalations: Count
+
+
+================================================================================
+4. COMMON WORKFLOWS
+================================================================================
+
+Workflow 1: Document Received to Completion
+1. Document received (exists in DocumentReceipt)
+2. POST /scans - Create scan record
+3. POST /shares - Share with team member
+4. POST /shares/{id}/acknowledge - Recipient acknowledges
+5. POST /tasks - Create task for action
+6. PUT /tasks/{id} - Update progress
+7. POST /tasks/{id}/complete - Mark complete
+
+Workflow 2: Task with AI Reminder
+1. POST /tasks - Create task
+2. Task due date passes
+3. AI detects overdue → POST /reminders (FIRST_REMINDER)
+4. If still pending → POST /reminders (SECOND_REMINDER)
+5. If 2+ days late → POST /reminders (ESCALATION)
+6. Manager acknowledges → PUT /reminders/{id}
+7. Assignee completes → POST /tasks/{id}/complete
+
+Workflow 3: Dashboard Review
+1. GET /dashboard - Get overview
+2. Review pending_tasks and late_responses
+3. Review critical_alerts for high priorities
+4. GET /reminders/escalations - Check escalations
+5. GET /metrics/analytics?days=7 - Review trends
+
+
+================================================================================
+5. ERROR RESPONSES
+================================================================================
+
+All endpoints return standard error responses:
+
+400 Bad Request
+{
+  "detail": "Validation error message"
+}
+
+401 Unauthorized
+{
+  "detail": "Not authenticated" or "Invalid token"
+}
+
+403 Forbidden
+{
+  "detail": "Not enough permissions"
+}
+
+404 Not Found
+{
+  "detail": "Resource not found"
+}
+
+422 Unprocessable Entity
+{
+  "detail": [
+    {
+      "loc": ["body", "field_name"],
+      "msg": "Validation error",
+      "type": "value_error"
+    }
+  ]
+}
+
+500 Internal Server Error
+{
+  "detail": "Internal server error"
+}
+
+
+================================================================================
+6. FIELD CONSTRAINTS & VALIDATION
+================================================================================
+
+Document Name: min 1, max 255 chars
+Document Type: min 2, max 50 chars
+Page Count: min 1, max 500
+File Size: max 100 MB
+Response Time Hours: min 1, max 168
+Progress Percentage: min 0, max 100
+Task Title: min 3, max 200 chars
+Estimated Hours: min 0, max 40
+Priority: LOW, NORMAL, HIGH, URGENT, CRITICAL
+Status: Various per model (see model definitions)
+Scan Quality: EXCELLENT, GOOD, FAIR, POOR
+
+
+================================================================================
+7. AUTHENTICATION & AUTHORIZATION
+================================================================================
+
+All endpoints require JWT authentication via Authorization header:
+Authorization: Bearer <jwt_token>
+
+Token obtained from: POST /api/v1/auth/token
+
+Role-Based Access:
+- Document Scanning: Partner, Manager, Senior Associate, Associate
+- Document Sharing: Partner, Manager, Senior Associate
+- Task Management (Create): Partner, Manager
+- Task Management (Update/Complete): Partner, Manager, Senior Associate, Associate
+- AI Reminders (Create): Partner, Manager, Admin
+- Dashboard: Partner, Manager, Senior Associate
+- Metrics: Partner, Manager
+
+
+================================================================================
+8. PAGINATION
+================================================================================
+
+All list endpoints support pagination:
+- skip (int, default=0): Number of records to skip
+- limit (int, default=50, max=100): Max records per page
+
+Example: GET /scans?skip=0&limit=50
+
+Response includes items in list format:
+[
+  {item1},
+  {item2},
+  ...
+]
+
+
+================================================================================
+9. SORTING
+================================================================================
+
+Most list endpoints sort by relevance or date:
+- Scans: By scan_date (newest first)
+- Shares: By shared_date (newest first)
+- Tasks: By priority (highest first), then due_date
+- Reminders: By reminder_date (newest first)
+
+
+================================================================================
+10. STATUS TRANSITIONS
+================================================================================
+
+DocumentScan:
+SCANNED → SHARED → ACKNOWLEDGED → IN_PROGRESS → COMPLETED
+
+DocumentShare:
+SHARED → ACKNOWLEDGED → IN_PROGRESS → COMPLETED
+         → OVERDUE (if past expected_response_date)
+         → ESCALATED (if escalation triggered)
+
+OfficeManagementTask:
+ASSIGNED → ACKNOWLEDGED → IN_PROGRESS → COMPLETED
+        → OVERDUE (if past due_date)
+        → ESCALATED (if escalation triggered)
+        → CANCELLED (optional)
+
+AIReminder:
+Created → FIRST_REMINDER
+       → SECOND_REMINDER
+       → ESCALATION
+       → URGENT_ALERT
+
+
+================================================================================
+11. ESCALATION LEVELS
+================================================================================
+
+Escalation Level 0: None (no escalation)
+Escalation Level 1: Reminder sent (first/second reminder)
+Escalation Level 2: Manager alert (escalated to manager)
+Escalation Level 3: Executive escalation (high visibility)
+Escalation Level 4: Critical (requires immediate action)
+
+Escalation triggered when:
+- Task > 1 day overdue
+- Multiple reminders sent without acknowledgement
+- Task marked as urgent
+- Manual escalation by manager
+
+
+================================================================================
+12. AI INSIGHTS & AUTOMATION
+================================================================================
+
+AI Features:
+1. Auto-detect late responses (compares actual vs expected date)
+2. Generate reminders (1 day before due, 1 day overdue, 2 days overdue)
+3. Track escalation levels (0-3)
+4. Predict late completion (based on progress %)
+5. Generate recommendations (bottleneck areas)
+6. Identify high performers (by completion rate)
+7. Daily metrics aggregation
+8. Trend analysis (7-90 days)
+
+AI operates via OfficeManagementTask.ai_* fields and creates AIReminder records.
+
+
+================================================================================
+13. METRICS & ANALYTICS
+================================================================================
+
+Daily Metrics Tracked:
+- Documents received/scanned/shared counts
+- Tasks created/completed/overdue counts
+- Average response time
+- On-time response percentage
+- Late response count
+- Reminders sent count
+- Escalations triggered count
+- Bottleneck areas (text analysis)
+- High performers (top staff)
+- AI insights and recommendations
+
+Analytics available for 1-90 day periods with trend analysis.
+
+
+================================================================================
+14. INTEGRATION POINTS
+================================================================================
+
+This module integrates with:
+- document_dispatch module (DocumentDispatch, DocumentReceipt)
+- auth module (User roles and permissions)
+- clients module (Client details)
+- audit module (Engagement references)
+- hr module (Staff assignments)
+
+
+================================================================================
+END OF API REFERENCE
+================================================================================

@@ -1,0 +1,1426 @@
+================================================================================
+IFS CELERITAS - CHAT & CALLING MODULE - API REFERENCE
+================================================================================
+Module 42: Team Communication & Document Sharing
+
+Version: 1.0.0
+Last Updated: November 27, 2025
+Base URL: http://localhost:8000/api/v1/chat
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. Overview
+2. Authentication & Authorization
+3. Presence Tracking (6 endpoints)
+4. Chat Rooms (7 endpoints)
+5. Messages (7 endpoints)
+6. Reactions (2 endpoints)
+7. Document Sharing (4 endpoints)
+8. Direct Messaging (5 endpoints)
+9. Voice/Video Calling (5 endpoints)
+10. Search & Discovery (2 endpoints)
+11. Dashboard (1 endpoint)
+12. WebSocket (1 endpoint)
+13. Error Handling
+14. Rate Limiting
+15. Example Workflows
+16. Migration Guide
+
+================================================================================
+1. OVERVIEW
+================================================================================
+
+The Chat & Calling module enables real-time team communication within the IFS
+Celeritas management system. Features include:
+
+- Real-time text messaging with persistent history
+- Online/away/busy/offline presence tracking
+- Voice and video calling with call logs
+- Document and file sharing (all file types)
+- Emoji reactions and message pinning
+- Direct private messaging between users
+- WebSocket support for live updates
+- Full-text search across messages
+- Role-based access control
+
+All endpoints follow REST principles and return JSON responses. WebSocket
+endpoint enables real-time communication without polling.
+
+Data Storage:
+- Chat messages stored indefinitely (soft delete support)
+- Call logs retained for audit and compliance
+- Attachments support up to 100 MB per file
+- User presence auto-updated every 5 minutes
+
+
+================================================================================
+2. AUTHENTICATION & AUTHORIZATION
+================================================================================
+
+All endpoints require JWT token authentication via Authorization header.
+
+Request Header Format:
+  Authorization: Bearer {access_token}
+
+Access Token:
+  - Obtained via POST /api/v1/auth/token
+  - Expires in 30 minutes (configurable)
+  - Contains user email and role claims
+
+Role-Based Access Control:
+  Admin          - Full access to all endpoints and settings
+  Partner        - Access to rooms, messaging, calling, own settings
+  Manager        - Access to team communication and member management
+  Senior Associate - Access to team rooms and direct messaging
+  Associate      - Full chat functionality
+  Support Staff  - Limited to assigned rooms and direct messages
+
+Authorization Errors:
+  401 Unauthorized    - Invalid or expired token
+  403 Forbidden      - Sufficient auth but insufficient permissions
+  404 Not Found      - Resource doesn't exist or user lacks access
+
+
+================================================================================
+3. PRESENCE TRACKING (6 ENDPOINTS)
+================================================================================
+
+Tracks user online/away/busy/offline status with optional status messages.
+
+3.1 GET /presence/{user_id}
+────────────────────────────
+Description: Get user's current presence status
+
+Parameters:
+  Path:
+    user_id (integer, required) - User ID to check
+
+Response: 200 OK
+{
+  "user_id": 1,
+  "status": "online",
+  "status_message": "Working on audit",
+  "device_type": "desktop",
+  "last_activity": "2025-11-27T14:30:00Z",
+  "came_online_at": "2025-11-27T08:00:00Z",
+  "went_offline_at": null,
+  "is_in_call": false,
+  "is_in_meeting": false,
+  "is_available": true
+}
+
+Status Values: "online", "away", "busy", "offline"
+
+
+3.2 PUT /presence/{user_id}
+────────────────────────
+Description: Update user's presence status
+
+Parameters:
+  Path:
+    user_id (integer, required) - User ID to update
+
+Request Body:
+{
+  "status": "busy",
+  "status_message": "In a meeting",
+  "device_type": "mobile"
+}
+
+Response: 200 OK
+(Returns updated UserPresenceOut object)
+
+Authorization: Admin or self
+
+
+3.3 GET /presence/online-users
+──────────────────────────────
+Description: Get all currently online users
+
+Parameters: None
+
+Response: 200 OK
+[
+  {
+    "user_id": 1,
+    "status": "online",
+    "status_message": "Available",
+    "last_activity": "2025-11-27T14:30:00Z"
+  },
+  {
+    "user_id": 3,
+    "status": "away",
+    "status_message": "At lunch",
+    "last_activity": "2025-11-27T13:45:00Z"
+  }
+]
+
+Authorization: All authenticated users
+
+
+3.4 POST /presence/{user_id}/away
+──────────────────────────────────
+Description: Mark user as away with optional return time
+
+Parameters:
+  Path:
+    user_id (integer, required)
+
+Request Body:
+{
+  "reason": "Lunch break",
+  "estimated_return": "2025-11-27T14:00:00Z"
+}
+
+Response: 200 OK
+{
+  "message": "User marked as away",
+  "presence": { ... }
+}
+
+Authorization: Admin or self
+
+
+3.5 POST /presence/{user_id}/busy
+──────────────────────────────────
+Description: Mark user as busy (in call or meeting)
+
+Parameters:
+  Path:
+    user_id (integer, required)
+
+Request Body:
+{
+  "is_in_call": true,
+  "is_in_meeting": false
+}
+
+Response: 200 OK
+{
+  "message": "User marked as busy",
+  "presence": { ... }
+}
+
+Authorization: Admin or self
+
+
+3.6 POST /presence/{user_id}/online
+────────────────────────────────────
+Description: Mark user as online
+
+Parameters:
+  Path:
+    user_id (integer, required)
+
+Request Body:
+{
+  "device_type": "desktop"
+}
+
+Response: 200 OK
+{
+  "message": "User marked as online",
+  "presence": { ... }
+}
+
+Authorization: Admin or self
+
+
+================================================================================
+4. CHAT ROOMS (7 ENDPOINTS)
+================================================================================
+
+Create and manage group chat rooms for team communication.
+
+4.1 POST /rooms
+────────────────
+Description: Create a new chat room
+
+Request Body:
+{
+  "room_name": "Project Alpha Team",
+  "description": "Chat room for Project Alpha",
+  "room_type": "team",
+  "allow_document_sharing": true,
+  "allow_voice_calls": true,
+  "allow_video_calls": true,
+  "is_public": false,
+  "requires_approval": false
+}
+
+Room Types: "team", "group", "channel", "project"
+
+Response: 201 Created
+{
+  "id": 42,
+  "room_code": "ROOM-2025-ABC12345",
+  "room_name": "Project Alpha Team",
+  "description": "Chat room for Project Alpha",
+  "room_type": "team",
+  "created_date": "2025-11-27T10:00:00Z",
+  "created_by_user_id": 1,
+  "member_count": 1,
+  "allow_document_sharing": true,
+  "allow_voice_calls": true,
+  "allow_video_calls": true,
+  "is_public": false,
+  "is_archived": false
+}
+
+Authorization: Partner, Manager, Senior Associate, Associate
+
+
+4.2 GET /rooms
+───────────────
+Description: List user's chat rooms
+
+Parameters:
+  Query:
+    skip (integer, default: 0) - Pagination offset
+    limit (integer, default: 10, max: 100) - Results per page
+    room_type (string, optional) - Filter by room type
+
+Response: 200 OK
+[
+  {
+    "id": 42,
+    "room_code": "ROOM-2025-ABC12345",
+    "room_name": "Project Alpha Team",
+    "room_type": "team",
+    "member_count": 5,
+    "created_date": "2025-11-27T10:00:00Z",
+    "last_message_date": "2025-11-27T14:30:00Z"
+  }
+]
+
+Authorization: All authenticated users
+
+
+4.3 GET /rooms/{room_id}
+────────────────────────
+Description: Get detailed room information
+
+Parameters:
+  Path:
+    room_id (integer, required)
+
+Response: 200 OK
+{
+  "id": 42,
+  "room_code": "ROOM-2025-ABC12345",
+  "room_name": "Project Alpha Team",
+  "description": "Chat room for Project Alpha",
+  "room_type": "team",
+  "created_date": "2025-11-27T10:00:00Z",
+  "last_message_date": "2025-11-27T14:30:00Z",
+  "member_count": 5,
+  "members": [ ... ],
+  "recent_messages": [ ... ]
+}
+
+Authorization: Room members or Admin
+
+
+4.4 PUT /rooms/{room_id}
+────────────────────────
+Description: Update room settings
+
+Parameters:
+  Path:
+    room_id (integer, required)
+
+Request Body:
+{
+  "room_name": "Updated Room Name",
+  "description": "Updated description",
+  "allow_document_sharing": true,
+  "allow_voice_calls": true,
+  "allow_video_calls": true,
+  "is_read_only": false,
+  "notification_level": "ALL"
+}
+
+Response: 200 OK
+(Returns updated ChatRoomOut object)
+
+Authorization: Room owner/admin or Platform Admin
+
+
+4.5 POST /rooms/{room_id}/members
+──────────────────────────────────
+Description: Add user to chat room
+
+Parameters:
+  Path:
+    room_id (integer, required)
+
+Request Body:
+{
+  "user_id": 5,
+  "member_role": "MEMBER"
+}
+
+Member Roles: "OWNER", "ADMIN", "MODERATOR", "MEMBER"
+
+Response: 201 Created
+{
+  "message": "User added to room",
+  "member_id": 123
+}
+
+Authorization: Room owner/admin or Platform Admin
+
+
+4.6 GET /rooms/{room_id}/members
+─────────────────────────────────
+Description: Get room members list
+
+Parameters:
+  Path:
+    room_id (integer, required)
+
+Response: 200 OK
+[
+  {
+    "id": 1,
+    "room_id": 42,
+    "user_id": 1,
+    "member_role": "OWNER",
+    "joined_date": "2025-11-27T10:00:00Z",
+    "is_active_member": true,
+    "left_date": null
+  }
+]
+
+Authorization: Room members or Admin
+
+
+4.7 DELETE /rooms/{room_id}/members/{user_id}
+───────────────────────────────────────────────
+Description: Remove user from room
+
+Parameters:
+  Path:
+    room_id (integer, required)
+    user_id (integer, required)
+
+Response: 200 OK
+{
+  "message": "User removed from room"
+}
+
+Authorization: Room owner/admin or Platform Admin
+
+
+================================================================================
+5. MESSAGES (7 ENDPOINTS)
+================================================================================
+
+Send, edit, and manage messages in chat rooms.
+
+5.1 POST /rooms/{room_id}/messages
+───────────────────────────────────
+Description: Send message to room
+
+Parameters:
+  Path:
+    room_id (integer, required)
+
+Request Body:
+{
+  "sender_user_id": 1,
+  "message_text": "Hello team! This is an important update.",
+  "message_type": "text"
+}
+
+Message Types: "text", "code", "system", "announcement"
+
+Response: 201 Created
+{
+  "id": 1001,
+  "room_id": 42,
+  "sender_user_id": 1,
+  "sender_name": "John Partner",
+  "message_text": "Hello team! This is an important update.",
+  "message_type": "text",
+  "sent_date": "2025-11-27T14:30:00Z",
+  "edited_date": null,
+  "is_edited": false,
+  "is_pinned": false,
+  "is_deleted": false,
+  "reaction_count": 0
+}
+
+Constraints:
+  - Message max 5,000 characters
+  - Cannot send to archived rooms
+  - Cannot send if document_sharing disabled (for code/attachments)
+
+Authorization: Room members
+
+
+5.2 GET /rooms/{room_id}/messages
+──────────────────────────────────
+Description: Get messages from room
+
+Parameters:
+  Path:
+    room_id (integer, required)
+  Query:
+    skip (integer, default: 0)
+    limit (integer, default: 20, max: 100)
+    order (string, default: "desc") - "asc" or "desc"
+
+Response: 200 OK
+[
+  {
+    "id": 1001,
+    "room_id": 42,
+    "sender_user_id": 1,
+    "sender_name": "John Partner",
+    "message_text": "Hello team!",
+    "sent_date": "2025-11-27T14:30:00Z",
+    "is_pinned": false,
+    "reaction_count": 2,
+    "attachments": []
+  }
+]
+
+Authorization: Room members
+
+
+5.3 PUT /messages/{message_id}
+───────────────────────────────
+Description: Edit a message
+
+Parameters:
+  Path:
+    message_id (integer, required)
+
+Request Body:
+{
+  "message_text": "Updated message content"
+}
+
+Response: 200 OK
+(Returns updated ChatMessageOut object)
+
+Constraints:
+  - Only sender or admin can edit
+  - Original message max 5,000 chars
+  - Edit tracked with edited_date
+
+Authorization: Message sender or Admin
+
+
+5.4 DELETE /messages/{message_id}
+──────────────────────────────────
+Description: Delete/hide a message (soft delete)
+
+Parameters:
+  Path:
+    message_id (integer, required)
+
+Response: 200 OK
+{
+  "message": "Message deleted",
+  "deleted_at": "2025-11-27T14:35:00Z"
+}
+
+Behavior:
+  - Soft deletes (marks as deleted, doesn't remove)
+  - Recoverable by admin
+  - Message hidden from UI
+  - Reactions preserved for audit
+
+Authorization: Message sender or Admin
+
+
+5.5 GET /rooms/{room_id}/pinned
+────────────────────────────────
+Description: Get pinned messages in room
+
+Parameters:
+  Path:
+    room_id (integer, required)
+
+Response: 200 OK
+[
+  {
+    "id": 1001,
+    "message_text": "Important announcement",
+    "pinned_by_user_id": 1,
+    "pinned_date": "2025-11-27T10:00:00Z"
+  }
+]
+
+Authorization: Room members
+
+
+5.6 POST /messages/{message_id}/reactions
+────────────────────────────────────────────
+Description: Add emoji reaction to message
+
+Parameters:
+  Path:
+    message_id (integer, required)
+
+Request Body:
+{
+  "emoji": "👍",
+  "user_id": 1
+}
+
+Response: 201 Created
+{
+  "id": 5001,
+  "message_id": 1001,
+  "user_id": 1,
+  "emoji": "👍",
+  "created_date": "2025-11-27T14:31:00Z"
+}
+
+Authorization: Room members
+
+
+5.7 GET /messages/{message_id}/reactions
+──────────────────────────────────────────
+Description: Get reactions on message
+
+Parameters:
+  Path:
+    message_id (integer, required)
+
+Response: 200 OK
+[
+  {
+    "id": 5001,
+    "user_id": 1,
+    "user_name": "John Partner",
+    "emoji": "👍",
+    "created_date": "2025-11-27T14:31:00Z"
+  }
+]
+
+Authorization: Room members
+
+
+================================================================================
+6. REACTIONS (2 ENDPOINTS)
+================================================================================
+
+6.1 POST /messages/{message_id}/reactions (see 5.6 above)
+
+6.2 DELETE /messages/{message_id}/reactions/{emoji}
+─────────────────────────────────────────────────────
+Description: Remove your reaction from message
+
+Parameters:
+  Path:
+    message_id (integer, required)
+    emoji (string, required) - Emoji character to remove
+
+Response: 200 OK
+{
+  "message": "Reaction removed"
+}
+
+Authorization: Original reactor or Admin
+
+
+================================================================================
+7. DOCUMENT SHARING (4 ENDPOINTS)
+================================================================================
+
+Share documents and files within chat rooms.
+
+7.1 POST /messages/{message_id}/attachments
+──────────────────────────────────────────────
+Description: Upload and attach document to message
+
+Parameters:
+  Path:
+    message_id (integer, required)
+
+Request Body (multipart/form-data):
+  file (File, required) - File to upload
+  description (string, optional) - File description
+
+File Constraints:
+  - Max size: 100 MB
+  - Supported: All file types (.pdf, .docx, .xlsx, .img, .mp4, etc.)
+  - Stored at: /uploads/{engagement_id}/{file_name}
+
+Response: 201 Created
+{
+  "id": 7001,
+  "message_id": 1001,
+  "file_name": "audit_report.pdf",
+  "file_type": "application/pdf",
+  "file_size": 2048000,
+  "upload_date": "2025-11-27T14:32:00Z",
+  "uploader_user_id": 1,
+  "file_url": "/api/v1/chat/attachments/7001/download",
+  "is_archived": false,
+  "download_count": 0
+}
+
+Authorization: Room members with document sharing enabled
+
+
+7.2 GET /attachments/{attachment_id}
+──────────────────────────────────────
+Description: Get attachment metadata
+
+Parameters:
+  Path:
+    attachment_id (integer, required)
+
+Response: 200 OK
+{
+  "id": 7001,
+  "message_id": 1001,
+  "file_name": "audit_report.pdf",
+  "file_type": "application/pdf",
+  "file_size": 2048000,
+  "uploaded_by_user_id": 1,
+  "uploaded_by_name": "John Partner",
+  "upload_date": "2025-11-27T14:32:00Z",
+  "download_count": 5
+}
+
+Authorization: Room members
+
+
+7.3 GET /attachments/{attachment_id}/download
+────────────────────────────────────────────────
+Description: Download attached file
+
+Parameters:
+  Path:
+    attachment_id (integer, required)
+
+Response: 200 OK
+(Binary file data)
+
+Headers:
+  Content-Type: application/pdf
+  Content-Disposition: attachment; filename="audit_report.pdf"
+  Content-Length: 2048000
+
+Authorization: Room members
+
+
+7.4 GET /rooms/{room_id}/documents
+────────────────────────────────────
+Description: List all documents shared in room
+
+Parameters:
+  Path:
+    room_id (integer, required)
+  Query:
+    skip (integer, default: 0)
+    limit (integer, default: 20)
+    file_type (string, optional) - Filter by type
+
+Response: 200 OK
+[
+  {
+    "id": 7001,
+    "file_name": "audit_report.pdf",
+    "file_type": "application/pdf",
+    "file_size": 2048000,
+    "uploaded_by": "John Partner",
+    "upload_date": "2025-11-27T14:32:00Z",
+    "download_count": 5
+  }
+]
+
+Authorization: Room members
+
+
+================================================================================
+8. DIRECT MESSAGING (5 ENDPOINTS)
+================================================================================
+
+Send private 1-on-1 messages between users.
+
+8.1 POST /direct-messages
+────────────────────────────
+Description: Send direct message to user
+
+Request Body:
+{
+  "sender_user_id": 1,
+  "recipient_user_id": 5,
+  "message_text": "Hi, got a minute to discuss the audit?"
+}
+
+Response: 201 Created
+{
+  "id": 8001,
+  "from_user_id": 1,
+  "to_user_id": 5,
+  "message_text": "Hi, got a minute to discuss the audit?",
+  "sent_date": "2025-11-27T14:33:00Z",
+  "is_read": false,
+  "read_date": null
+}
+
+Authorization: All authenticated users (cannot send to blocked users)
+
+
+8.2 GET /direct-messages/{user_id}
+────────────────────────────────────
+Description: Get message history with specific user
+
+Parameters:
+  Path:
+    user_id (integer, required) - Conversation partner
+  Query:
+    skip (integer, default: 0)
+    limit (integer, default: 20, max: 100)
+
+Response: 200 OK
+[
+  {
+    "id": 8001,
+    "from_user_id": 1,
+    "from_user_name": "John Partner",
+    "to_user_id": 5,
+    "message_text": "Hi, got a minute?",
+    "sent_date": "2025-11-27T14:33:00Z",
+    "is_read": true,
+    "read_date": "2025-11-27T14:34:00Z"
+  }
+]
+
+Authorization: Conversation participants
+
+
+8.3 GET /direct-messages
+─────────────────────────
+Description: List all direct message conversations
+
+Query Parameters:
+  skip (integer, default: 0)
+  limit (integer, default: 10)
+
+Response: 200 OK
+[
+  {
+    "user_id": 5,
+    "user_name": "Jane Manager",
+    "last_message": "See you in the meeting",
+    "last_message_date": "2025-11-27T14:30:00Z",
+    "unread_count": 0
+  }
+]
+
+Authorization: All authenticated users
+
+
+8.4 DELETE /direct-messages/{message_id}
+───────────────────────────────────────────
+Description: Delete direct message (soft delete)
+
+Parameters:
+  Path:
+    message_id (integer, required)
+
+Response: 200 OK
+{
+  "message": "Message deleted"
+}
+
+Authorization: Message sender or recipient
+
+
+8.5 GET /direct-messages/{user_id}/unread
+────────────────────────────────────────────
+Description: Get unread message count from user
+
+Parameters:
+  Path:
+    user_id (integer, required)
+
+Response: 200 OK
+{
+  "unread_count": 3,
+  "user_id": 5,
+  "user_name": "Jane Manager"
+}
+
+Authorization: Authenticated users
+
+
+================================================================================
+9. VOICE/VIDEO CALLING (5 ENDPOINTS)
+================================================================================
+
+Initiate and track voice and video calls.
+
+9.1 POST /calls/initiate
+────────────────────────
+Description: Initiate voice or video call
+
+Request Body:
+{
+  "initiator_user_id": 1,
+  "recipient_user_id": 5,
+  "call_type": "video",
+  "scheduled_time": "2025-11-27T15:00:00Z"
+}
+
+Call Types: "voice", "video", "screen_share"
+
+Response: 201 Created
+{
+  "id": 9001,
+  "call_code": "CALL-2025-XYZ789",
+  "initiator_user_id": 1,
+  "initiator_name": "John Partner",
+  "recipient_user_id": 5,
+  "recipient_name": "Jane Manager",
+  "call_type": "video",
+  "status": "RINGING",
+  "initiated_date": "2025-11-27T14:35:00Z",
+  "scheduled_time": "2025-11-27T15:00:00Z",
+  "started_date": null,
+  "ended_date": null,
+  "duration_seconds": null,
+  "call_quality": null
+}
+
+Status Values: "RINGING", "ACCEPTED", "DECLINED", "MISSED", "COMPLETED", "FAILED"
+
+Authorization: All authenticated users
+
+
+9.2 GET /calls/{call_id}
+─────────────────────────
+Description: Get call details
+
+Parameters:
+  Path:
+    call_id (integer, required)
+
+Response: 200 OK
+(Returns CallLogOut object with full details)
+
+Authorization: Call participants or Admin
+
+
+9.3 PUT /calls/{call_id}
+────────────────────────
+Description: Update call status
+
+Parameters:
+  Path:
+    call_id (integer, required)
+
+Request Body:
+{
+  "status": "ACCEPTED"
+}
+
+Possible Statuses:
+  - RINGING (initiating)
+  - ACCEPTED (received)
+  - DECLINED (rejected)
+  - COMPLETED (ended normally)
+  - FAILED (error)
+
+Response: 200 OK
+(Returns updated CallLogOut object)
+
+Authorization: Call participants
+
+
+9.4 GET /calls/history
+───────────────────────
+Description: Get user's call history
+
+Query Parameters:
+  skip (integer, default: 0)
+  limit (integer, default: 20)
+  call_type (string, optional) - "voice", "video", "screen_share"
+  status (string, optional) - Filter by status
+
+Response: 200 OK
+[
+  {
+    "id": 9001,
+    "call_code": "CALL-2025-XYZ789",
+    "other_user_name": "Jane Manager",
+    "call_type": "video",
+    "status": "COMPLETED",
+    "duration_seconds": 1240,
+    "initiated_date": "2025-11-27T14:35:00Z",
+    "call_quality": "EXCELLENT"
+  }
+]
+
+Authorization: Own call history
+
+
+9.5 POST /calls/{call_id}/quality-metrics
+────────────────────────────────────────────
+Description: Log call quality metrics (for post-call analysis)
+
+Parameters:
+  Path:
+    call_id (integer, required)
+
+Request Body:
+{
+  "quality_rating": "EXCELLENT",
+  "audio_quality": "clear",
+  "video_quality": "hd",
+  "connection_quality": "stable",
+  "issues": []
+}
+
+Quality Ratings: "EXCELLENT", "GOOD", "FAIR", "POOR"
+
+Response: 200 OK
+{
+  "message": "Quality metrics recorded",
+  "call_id": 9001
+}
+
+Authorization: Call participants
+
+
+================================================================================
+10. SEARCH & DISCOVERY (2 ENDPOINTS)
+================================================================================
+
+10.1 GET /search
+─────────────────
+Description: Full-text search across messages
+
+Query Parameters:
+  query (string, required) - Search term
+  search_type (string, default: "all") - "messages", "users", "files", "all"
+  skip (integer, default: 0)
+  limit (integer, default: 20)
+
+Response: 200 OK
+{
+  "total_results": 5,
+  "messages": [
+    {
+      "id": 1001,
+      "room_id": 42,
+      "sender_name": "John Partner",
+      "message_text": "...search term highlighted...",
+      "sent_date": "2025-11-27T10:00:00Z"
+    }
+  ]
+}
+
+Authorization: All authenticated users
+
+
+10.2 GET /search/documents
+────────────────────────────
+Description: Search for shared documents
+
+Query Parameters:
+  query (string, required) - File name or term
+  file_type (string, optional) - Filter by type
+  skip (integer, default: 0)
+  limit (integer, default: 20)
+
+Response: 200 OK
+[
+  {
+    "id": 7001,
+    "file_name": "audit_report.pdf",
+    "file_type": "application/pdf",
+    "room_name": "Project Alpha",
+    "upload_date": "2025-11-27T14:32:00Z"
+  }
+]
+
+Authorization: All authenticated users
+
+
+================================================================================
+11. DASHBOARD (1 ENDPOINT)
+================================================================================
+
+11.1 GET /dashboard
+─────────────────────
+Description: Get complete chat dashboard for current user
+
+Response: 200 OK
+{
+  "active_rooms": [
+    {
+      "id": 42,
+      "room_name": "Project Alpha Team",
+      "member_count": 5,
+      "last_message_date": "2025-11-27T14:30:00Z"
+    }
+  ],
+  "recent_conversations": [ ... ],
+  "total_unread_messages": 3,
+  "presence_status": {
+    "user_id": 1,
+    "status": "online",
+    "status_message": "Available"
+  },
+  "online_contacts": [ ... ],
+  "recent_direct_messages": [ ... ]
+}
+
+Authorization: All authenticated users
+
+
+================================================================================
+12. WEBSOCKET (1 ENDPOINT)
+================================================================================
+
+12.1 WS /ws/{user_id}
+─────────────────────
+Description: WebSocket connection for real-time messaging
+
+URL Format:
+  ws://localhost:8000/api/v1/chat/ws/{user_id}
+
+Message Types (Send):
+  {
+    "type": "presence_update",
+    "status": "online",
+    "timestamp": "2025-11-27T14:35:00Z"
+  }
+
+  {
+    "type": "typing",
+    "room_id": 42,
+    "timestamp": "2025-11-27T14:35:00Z"
+  }
+
+  {
+    "type": "incoming_call",
+    "recipient_id": 5,
+    "call_id": 9001,
+    "call_type": "video"
+  }
+
+Message Types (Receive):
+  {
+    "type": "presence_changed",
+    "user_id": 1,
+    "status": "online",
+    "timestamp": "2025-11-27T14:35:00Z"
+  }
+
+  {
+    "type": "user_typing",
+    "user_id": 1,
+    "room_id": 42,
+    "timestamp": "2025-11-27T14:35:00Z"
+  }
+
+  {
+    "type": "call_incoming",
+    "caller_id": 1,
+    "call_id": 9001,
+    "call_type": "video"
+  }
+
+  {
+    "type": "call_answered",
+    "call_id": 9001,
+    "timestamp": "2025-11-27T14:35:00Z"
+  }
+
+  {
+    "type": "call_rejected",
+    "call_id": 9001,
+    "timestamp": "2025-11-27T14:35:00Z"
+  }
+
+Authorization: Any user with valid JWT token
+
+
+================================================================================
+13. ERROR HANDLING
+================================================================================
+
+All errors return JSON response with error details.
+
+13.1 Standard Error Response Format
+────────────────────────────────────
+
+{
+  "detail": "Error message describing what went wrong"
+}
+
+OR (with additional context):
+
+{
+  "detail": [
+    {
+      "loc": ["body", "room_name"],
+      "msg": "field required",
+      "type": "value_error.missing"
+    }
+  ]
+}
+
+13.2 HTTP Status Codes
+──────────────────────
+
+200 OK
+  - Successful GET, PUT, DELETE request
+  - Message: Success
+
+201 Created
+  - Successful POST request that creates resource
+  - Message: Resource created with ID
+
+204 No Content
+  - Successful DELETE request
+  - Message: (No body)
+
+400 Bad Request
+  - Invalid request data
+  - Examples: Validation error, missing required field
+  - Detail: Specific validation error messages
+
+401 Unauthorized
+  - Missing or invalid authentication token
+  - Message: "Not authenticated" or "Invalid token"
+
+403 Forbidden
+  - Insufficient permissions for action
+  - Examples: Can't edit other user's message, not room member
+  - Detail: "Insufficient permissions" or specific reason
+
+404 Not Found
+  - Resource doesn't exist
+  - Examples: Room not found, message not found
+  - Detail: Specific resource not found message
+
+409 Conflict
+  - Operation conflicts with existing data
+  - Examples: User already in room, message already deleted
+  - Detail: Reason for conflict
+
+422 Unprocessable Entity
+  - Validation error in request body
+  - Detail: List of validation errors
+
+500 Internal Server Error
+  - Unexpected server error
+  - Detail: Error description (minimal in production)
+
+13.3 Common Error Messages
+───────────────────────────
+
+"Chat room not found"
+  - Room ID doesn't exist or already deleted
+  - Status: 404
+
+"User not member of this room"
+  - User doesn't have access to room
+  - Status: 403
+
+"Message exceeds maximum length (5000 characters)"
+  - Message text too long
+  - Status: 400
+
+"Cannot update other users' presence"
+  - Attempting to change another user's status
+  - Status: 403
+
+"Room requires approval to join"
+  - Cannot join private room without approval
+  - Status: 403
+
+"File exceeds maximum size (100 MB)"
+  - Attachment file too large
+  - Status: 400
+
+"Unauthorized access to call"
+  - Not a call participant
+  - Status: 403
+
+
+================================================================================
+14. RATE LIMITING
+================================================================================
+
+Rate limits prevent abuse and ensure fair resource usage.
+
+Limits (per user per hour):
+  - Send messages: 1000 messages/hour
+  - Upload files: 50 files/hour (500 MB total)
+  - Create rooms: 10 rooms/hour
+  - Direct messages: 200 messages/hour
+  - Initiate calls: 50 calls/hour
+
+Response Headers:
+  X-RateLimit-Limit: 1000
+  X-RateLimit-Remaining: 999
+  X-RateLimit-Reset: 1234567890
+
+When Rate Limited (429):
+{
+  "detail": "Rate limit exceeded. Try again in 3600 seconds"
+}
+
+
+================================================================================
+15. EXAMPLE WORKFLOWS
+================================================================================
+
+15.1 Complete Chat Room Workflow
+────────────────────────────────
+
+1. User logs in:
+   POST /api/v1/auth/token
+   Response: { "access_token": "...", "expires_in": 1800 }
+
+2. Update presence to online:
+   PUT /api/v1/chat/presence/1
+   { "status": "online", "status_message": "Available" }
+
+3. Create new chat room:
+   POST /api/v1/chat/rooms
+   {
+     "room_name": "Project Team",
+     "description": "Team chat",
+     "room_type": "team"
+   }
+   Response: { "id": 42, "room_code": "ROOM-2025-ABC..." }
+
+4. Add team members:
+   POST /api/v1/chat/rooms/42/members
+   { "user_id": 2, "member_role": "MEMBER" }
+
+5. Send message:
+   POST /api/v1/chat/rooms/42/messages
+   { "message_text": "Welcome to the project!" }
+
+6. Get room messages:
+   GET /api/v1/chat/rooms/42/messages?limit=20
+
+7. Add emoji reaction:
+   POST /api/v1/chat/messages/1001/reactions
+   { "emoji": "👍" }
+
+8. Upload document:
+   POST /api/v1/chat/messages/1001/attachments (multipart)
+   - file: audit_report.pdf
+
+9. Download document:
+   GET /api/v1/chat/attachments/7001/download
+
+
+15.2 Video Calling Workflow
+────────────────────────────
+
+1. Initiate video call:
+   POST /api/v1/chat/calls/initiate
+   {
+     "initiator_user_id": 1,
+     "recipient_user_id": 5,
+     "call_type": "video"
+   }
+   Response: { "id": 9001, "status": "RINGING" }
+
+2. Recipient receives via WebSocket:
+   {
+     "type": "call_incoming",
+     "caller_id": 1,
+     "call_id": 9001,
+     "call_type": "video"
+   }
+
+3. Recipient accepts call:
+   PUT /api/v1/chat/calls/9001
+   { "status": "ACCEPTED" }
+
+4. Caller receives via WebSocket:
+   {
+     "type": "call_answered",
+     "call_id": 9001
+   }
+
+5. Call ends, log quality:
+   POST /api/v1/chat/calls/9001/quality-metrics
+   {
+     "quality_rating": "EXCELLENT",
+     "audio_quality": "clear",
+     "video_quality": "hd"
+   }
+
+6. Get call history:
+   GET /api/v1/chat/calls/history
+
+
+15.3 Direct Messaging Workflow
+───────────────────────────────
+
+1. Send direct message:
+   POST /api/v1/chat/direct-messages
+   {
+     "sender_user_id": 1,
+     "recipient_user_id": 5,
+     "message_text": "Hi Jane!"
+   }
+
+2. Get conversation history:
+   GET /api/v1/chat/direct-messages/5
+
+3. Check unread count:
+   GET /api/v1/chat/direct-messages/5/unread
+
+4. Get all conversations:
+   GET /api/v1/chat/direct-messages
+
+
+================================================================================
+16. MIGRATION GUIDE
+================================================================================
+
+From Previous Versions:
+
+v0.x → v1.0 Changes:
+- WebSocket now uses /ws/{user_id} instead of /ws
+- Presence endpoint moved from /status to /presence
+- Message IDs returned in responses (previously optional)
+- Attachments have new ChatAttachment model (was inline)
+- Call logging separated into CallLog model
+- New soft delete for messages and DMs
+
+Database Migration:
+- No schema changes for v1.0
+- All new fields have defaults
+- Existing data remains compatible
+- Recommend rebuilding search index
+
+Deprecated Endpoints (v0.x):
+- POST /status/{user_id} → Use PUT /presence/{user_id}
+- GET /ws → Use WS /ws/{user_id}
+- POST /messages/{id}/file → Use POST /messages/{id}/attachments
+
+API Compatibility:
+- All v1.0 endpoints backward compatible
+- v0.x tokens work with v1.0 (until token expiry)
+- Response schema expanded (new optional fields)
+- All breaking changes documented above
+
+
+================================================================================
+END OF API REFERENCE
+================================================================================
+Total Endpoints: 38 (including WebSocket)
+Last Updated: November 27, 2025
+For support: support@ifscms.com

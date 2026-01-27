@@ -1,0 +1,682 @@
+================================================================================
+INVOICING & QUOTATION MANAGEMENT - QUICK START GUIDE
+Get Started in 5 Minutes
+================================================================================
+
+This guide covers basic setup and first API calls for the Invoicing module.
+
+
+================================================================================
+PREREQUISITES
+================================================================================
+
+✓ Python 3.9 or higher installed
+✓ Access to IFS Celeritas API (http://localhost:8000 for dev)
+✓ API authentication token (obtain from login endpoint)
+✓ Existing client and engagement data
+✓ curl or Postman for API testing
+
+
+================================================================================
+STEP 1: VERIFY API IS RUNNING
+================================================================================
+
+Check if API is operational:
+
+```bash
+curl http://localhost:8000/api/v1/status
+```
+
+Expected response:
+```json
+{
+  "status": "Operational",
+  "service": "IFS-CMS Backend"
+}
+```
+
+
+================================================================================
+STEP 2: AUTHENTICATE
+================================================================================
+
+Get authentication token:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/token \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "username=partner@test.com&password=partner123"
+```
+
+Response:
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer",
+  "expires_in": 1800
+}
+```
+
+Save token for subsequent requests:
+```bash
+export TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+
+================================================================================
+STEP 3: CREATE A QUOTATION (SIMPLE)
+================================================================================
+
+1. Get your engagement and client IDs:
+
+```bash
+# List engagements
+curl http://localhost:8000/api/v1/audit/engagements \
+  -H "Authorization: Bearer $TOKEN"
+
+# List clients
+curl http://localhost:8000/api/v1/clients \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+2. Create quotation:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/quotations \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "engagement_id": 1,
+    "client_id": 1,
+    "description": "Audit Services Q1 2025",
+    "line_items": [
+      {
+        "description": "Audit Planning & Risk Assessment",
+        "quantity": 40,
+        "unit": "hours",
+        "unit_price": 150,
+        "taxable": true
+      },
+      {
+        "description": "Fieldwork",
+        "quantity": 80,
+        "unit": "hours",
+        "unit_price": 150,
+        "taxable": true
+      }
+    ],
+    "currency": "USD",
+    "payment_terms": "NET30",
+    "tax_percentage": 10,
+    "discount_percentage": 0,
+    "expiry_date": "2025-02-28"
+  }'
+```
+
+Response:
+```json
+{
+  "id": 1,
+  "quotation_number": "QT-2025-0001",
+  "status": "DRAFT",
+  "total_amount": 26400,
+  "created_at": "2025-01-27T10:00:00Z",
+  "created_by_user_id": 123
+}
+```
+
+✅ You've created your first quotation!
+
+
+================================================================================
+STEP 4: SUBMIT QUOTATION FOR APPROVAL
+================================================================================
+
+Submit the quotation for review:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/quotations/1/actions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "submit"
+  }'
+```
+
+Response:
+```json
+{
+  "message": "Quotation action 'submit' completed",
+  "quotation_id": 1,
+  "new_status": "SUBMITTED"
+}
+```
+
+Quotation is now submitted for admin/manager review.
+
+
+================================================================================
+STEP 5: REVIEW & APPROVE QUOTATION (AS MANAGER/PARTNER)
+================================================================================
+
+As Manager - Review the quotation:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/quotations/1/actions \
+  -H "Authorization: Bearer $MANAGER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "review"
+  }'
+```
+
+As Partner - Approve the quotation:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/quotations/1/actions \
+  -H "Authorization: Bearer $PARTNER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "approve"
+  }'
+```
+
+Status: SUBMITTED → REVIEWED → APPROVED
+
+
+================================================================================
+STEP 6: SEND QUOTATION TO CLIENT
+================================================================================
+
+Once approved, send to client:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/quotations/1/actions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "send"
+  }'
+```
+
+Quotation status is now SENT and ready for client review.
+
+
+================================================================================
+STEP 7: CREATE INVOICE FROM QUOTATION
+================================================================================
+
+When quotation is approved, convert to invoice:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/quotations/1/actions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "convert_to_invoice"
+  }'
+```
+
+Response:
+```json
+{
+  "message": "Quotation action 'convert_to_invoice' completed",
+  "quotation_id": 1,
+  "new_status": "CONVERTED_TO_INVOICE"
+}
+```
+
+A new invoice is automatically created with same line items!
+
+
+================================================================================
+STEP 8: VIEW INVOICE DETAILS
+================================================================================
+
+Get invoice details:
+
+```bash
+curl http://localhost:8000/api/v1/invoicing/invoices/1 \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Response:
+```json
+{
+  "id": 1,
+  "invoice_number": "INV-2025-0001",
+  "quotation_id": 1,
+  "status": "DRAFT",
+  "total_amount": 26400,
+  "amount_due": 26400,
+  "amount_paid": 0,
+  "invoice_date": "2025-01-27",
+  "due_date": "2025-02-26",
+  "line_items": [
+    {
+      "id": 1,
+      "description": "Audit Planning & Risk Assessment",
+      "quantity": 40,
+      "unit_price": 150,
+      "line_total": 6000
+    }
+  ],
+  "payments": [],
+  "attachments": [],
+  "reminders": []
+}
+```
+
+
+================================================================================
+STEP 9: APPROVE & SEND INVOICE
+================================================================================
+
+Same workflow as quotation:
+
+Submit:
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/actions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "submit"}'
+```
+
+Review (as Manager):
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/actions \
+  -H "Authorization: Bearer $MANAGER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "review"}'
+```
+
+Approve (as Partner):
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/actions \
+  -H "Authorization: Bearer $PARTNER_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "approve"}'
+```
+
+Send:
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/actions \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"action": "send"}'
+```
+
+
+================================================================================
+STEP 10: RECORD PAYMENT
+================================================================================
+
+Record payment when client pays:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/payments \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "amount": 13200,
+    "payment_date": "2025-02-01",
+    "payment_method": "BANK_TRANSFER",
+    "reference": "TXN-20250201-ABC123"
+  }'
+```
+
+Response:
+```json
+{
+  "id": 1,
+  "invoice_id": 1,
+  "amount": 13200,
+  "payment_date": "2025-02-01",
+  "payment_method": "BANK_TRANSFER",
+  "reference": "TXN-20250201-ABC123",
+  "recorded_at": "2025-02-01T14:30:00Z"
+}
+```
+
+Invoice status changes to PARTIALLY_PAID. Record another payment for remainder:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/payments \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "amount": 13200,
+    "payment_date": "2025-02-15",
+    "payment_method": "BANK_TRANSFER",
+    "reference": "TXN-20250215-DEF456"
+  }'
+```
+
+Invoice now fully PAID!
+
+
+================================================================================
+STEP 11: CREATE PAYMENT REMINDER
+================================================================================
+
+For overdue invoices, send reminder:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/reminders \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "reminder_type": "OVERDUE",
+    "scheduled_date": "2025-03-01",
+    "subject": "Payment Reminder - Invoice INV-2025-0001",
+    "message": "<h3>Payment Reminder</h3><p>Please pay your outstanding invoice within 7 days.</p>",
+    "sent_to_emails": ["finance@client.com", "cfo@client.com"]
+  }'
+```
+
+Email automatically sent to client!
+
+
+================================================================================
+STEP 12: VIEW REPORTS
+================================================================================
+
+Get overall invoicing statistics:
+
+```bash
+curl http://localhost:8000/api/v1/invoicing/reports/invoice-stats \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Response:
+```json
+{
+  "total_invoices": 45,
+  "total_revenue": 450000,
+  "paid_invoices": 35,
+  "paid_amount": 375000,
+  "pending_invoices": 8,
+  "pending_amount": 65000,
+  "overdue_invoices": 2,
+  "overdue_amount": 10000,
+  "average_days_to_payment": 24.5,
+  "invoice_acceptance_rate": 87.5
+}
+```
+
+Revenue by client:
+
+```bash
+curl http://localhost:8000/api/v1/invoicing/reports/client-revenue \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Invoice ageing:
+
+```bash
+curl http://localhost:8000/api/v1/invoicing/reports/invoice-ageing \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Response:
+```json
+{
+  "current": 15000,
+  "thirty_to_sixty": 8000,
+  "sixty_to_ninety": 2000,
+  "over_ninety": 500,
+  "total_outstanding": 25500
+}
+```
+
+
+================================================================================
+COMMON WORKFLOWS
+================================================================================
+
+WORKFLOW 1: Quick Invoice Creation (No Quotation)
+-------------------------------------------------
+
+```bash
+# Create invoice directly (skip quotation step)
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "engagement_id": 1,
+    "client_id": 1,
+    "invoice_date": "2025-01-27",
+    "description": "Professional Services",
+    "line_items": [
+      {
+        "description": "Consulting Services",
+        "quantity": 20,
+        "unit": "hours",
+        "unit_price": 200,
+        "taxable": true
+      }
+    ],
+    "currency": "USD",
+    "payment_terms": "NET30",
+    "tax_percentage": 10,
+    "discount_percentage": 0
+  }'
+```
+
+
+WORKFLOW 2: Bulk Payment Recording
+-----------
+
+Record multiple payments for same invoice:
+
+```bash
+# Payment 1: 50%
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/payments \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"amount": 2200, "payment_date": "2025-02-01", "payment_method": "BANK_TRANSFER"}'
+
+# Payment 2: 50%
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/payments \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"amount": 2200, "payment_date": "2025-02-15", "payment_method": "BANK_TRANSFER"}'
+
+# Check invoice is now PAID
+curl http://localhost:8000/api/v1/invoicing/invoices/1 \
+  -H "Authorization: Bearer $TOKEN"
+# Status will be PAID
+```
+
+
+WORKFLOW 3: Filter & Sort Invoices
+-----------------------------------
+
+```bash
+# List APPROVED invoices
+curl "http://localhost:8000/api/v1/invoicing/invoices?status=APPROVED&limit=50" \
+  -H "Authorization: Bearer $TOKEN"
+
+# List OVERDUE invoices
+curl "http://localhost:8000/api/v1/invoicing/invoices?status=OVERDUE" \
+  -H "Authorization: Bearer $TOKEN"
+
+# List invoices for specific client
+curl "http://localhost:8000/api/v1/invoicing/invoices?client_id=1" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+
+WORKFLOW 4: Attach Documents
+-----------------------------
+
+Attach supporting documents (PDF, receipts, etc.):
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/invoices/1/attachments \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@/path/to/receipt.pdf" \
+  -F "description=Original receipt"
+```
+
+Attach to quotation:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/invoicing/quotations/1/attachments \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "file=@/path/to/scope.pdf" \
+  -F "description=Scope of work"
+```
+
+
+================================================================================
+USEFUL CURL COMMANDS REFERENCE
+================================================================================
+
+# Get authentication token
+export TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/token \
+  -d "username=partner@test.com&password=partner123" | jq -r '.access_token')
+
+# List all quotations
+curl "http://localhost:8000/api/v1/invoicing/quotations" \
+  -H "Authorization: Bearer $TOKEN" | jq .
+
+# List all invoices
+curl "http://localhost:8000/api/v1/invoicing/invoices" \
+  -H "Authorization: Bearer $TOKEN" | jq .
+
+# Get specific invoice with all details
+curl "http://localhost:8000/api/v1/invoicing/invoices/1" \
+  -H "Authorization: Bearer $TOKEN" | jq .
+
+# List invoice payments
+curl "http://localhost:8000/api/v1/invoicing/invoices/1/payments" \
+  -H "Authorization: Bearer $TOKEN" | jq .
+
+# Get statistics
+curl "http://localhost:8000/api/v1/invoicing/reports/invoice-stats" \
+  -H "Authorization: Bearer $TOKEN" | jq .
+
+# Get aged debt report
+curl "http://localhost:8000/api/v1/invoicing/reports/invoice-ageing" \
+  -H "Authorization: Bearer $TOKEN" | jq .
+
+
+================================================================================
+POSTMAN COLLECTION
+================================================================================
+
+Import this into Postman for easy testing:
+
+```json
+{
+  "info": {
+    "name": "IFS Celeritas - Invoicing",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/auth/token",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {"key": "username", "value": "partner@test.com"},
+            {"key": "password", "value": "partner123"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "Quotations - Create",
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8000/api/v1/invoicing/quotations",
+        "header": {"Authorization": "Bearer {{token}}"},
+        "body": {
+          "mode": "raw",
+          "raw": "{ ... quotation data ... }"
+        }
+      }
+    }
+  ]
+}
+```
+
+Save as `IFS_Celeritas_Invoicing.postman_collection.json` and import into Postman.
+
+
+================================================================================
+TROUBLESHOOTING QUICK FIXES
+================================================================================
+
+Issue: "401 Unauthorized"
+Fix: Token expired or invalid. Get new token:
+```bash
+export TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/token \
+  -d "username=partner@test.com&password=partner123" | jq -r '.access_token')
+```
+
+Issue: "404 Not Found"
+Fix: Check resource IDs exist:
+```bash
+# Verify engagement exists
+curl "http://localhost:8000/api/v1/audit/engagements/1" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Issue: "400 Bad Request"
+Fix: Validate request JSON:
+```bash
+# Use jq to validate before sending
+cat invoice.json | jq .
+```
+
+Issue: "403 Forbidden"
+Fix: Insufficient permissions. Check user role:
+- Only Partner can approve
+- Only Manager can review
+- Only creator can edit
+
+Issue: API not responding
+Fix: Check if service is running:
+```bash
+curl http://localhost:8000/api/v1/status
+ps aux | grep uvicorn
+```
+
+
+================================================================================
+NEXT STEPS
+================================================================================
+
+1. Read full API documentation: INVOICING_API_REFERENCE.txt
+2. Configure email service for reminders
+3. Set up CRM integration (Xero/Zoho)
+4. Configure file storage (local or S3)
+5. Set up monitoring and logging
+6. Create invoice templates
+7. Schedule automated reminders
+8. Set up analytics dashboards
+9. Train staff on workflow
+10. Go live with first client
+
+
+================================================================================
+GETTING HELP
+================================================================================
+
+API Documentation: /docs or /redoc on API server
+Swagger UI: http://localhost:8000/docs
+ReDoc: http://localhost:8000/redoc
+
+Common Issues: INVOICING_DEPLOYMENT.txt Troubleshooting section
+Full Reference: INVOICING_API_REFERENCE.txt
+
+Support Email: support@ifscms.com
+Chat/Calling Module: Via /api/v1/chat endpoint
+
+
+================================================================================
+HAPPY INVOICING! 🎉
+================================================================================

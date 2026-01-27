@@ -1,0 +1,1036 @@
+================================================================================
+DISPATCH TRACKING MOBILE APP - COMPLETE API REFERENCE
+Mobile App Tracking for Document Dispatch Confirmation & Delivery Updates
+================================================================================
+
+API Version: 1.0
+Status: PRODUCTION READY
+Last Updated: November 27, 2025
+
+================================================================================
+FEATURE OVERVIEW
+================================================================================
+
+The Dispatch Tracking Mobile App system provides real-time tracking for documents
+dispatched outside the office. Staff can confirm secure dispatch, receive automatic
+delivery updates, post departmental expectations, and manage follow-up actions.
+
+CORE FEATURES:
+✓ Staff confirms secure dispatch via mobile app with GPS location
+✓ Automatic delivery receipts from courier/delivery partners
+✓ Real-time tracking status: PENDING → DISPATCHED → IN_TRANSIT → DELIVERED
+✓ Department notifications with expectations and requirements
+✓ Action item management with acknowledgement tracking
+✓ Priority alerts for HIGH/URGENT items and overdue deliveries
+✓ Delivery exception tracking with photos and evidence
+✓ Complete audit trail of all tracking events
+
+STAKEHOLDERS:
+• Dispatching Staff - Use mobile app to confirm secure dispatch
+• Delivery Partners - Post automatic receipt updates
+• Receiving Department - View expectations and post acknowledgements
+• Managers - Monitor tracking, overdue items, and exceptions
+
+================================================================================
+AUTHENTICATION & AUTHORIZATION
+================================================================================
+
+All endpoints require JWT authentication with appropriate role-based access:
+
+ROLES WITH ACCESS:
+  Confirmation & Updates:
+    - Admin (all operations)
+    - Partner (all operations)
+    - Manager (all operations)
+    - Senior Associate (confirmation, commenting)
+
+  Viewing:
+    - All roles (Admin, Partner, Manager, Senior Associate, Associate)
+
+REQUIRED HEADERS:
+  Authorization: Bearer <JWT_TOKEN>
+  Content-Type: application/json
+
+================================================================================
+SECTION 1: DISPATCH TRACKING CONFIRMATION
+================================================================================
+
+Staff confirms secure dispatch of documents via mobile app.
+
+─────────────────────────────────────────────────────────────────────────────
+1.1 CONFIRM SECURE DISPATCH
+─────────────────────────────────────────────────────────────────────────────
+
+POST /api/v1/tracking/dispatch-tracking/{dispatch_id}/confirm-dispatch
+
+Allows staff to confirm that a document has been securely dispatched.
+Records device location, timestamp, and expected delivery information.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID to confirm
+  confirmation (body, required):
+    {
+      "staff_user_id": integer,      # Staff member confirming
+      "confirmation_notes": string,  # Special handling notes (optional, max 500 chars)
+      "device_location": string,     # GPS location (optional)
+      "expected_delivery_date": datetime,  # When expected (optional)
+      "expected_delivery_time_window": string  # e.g., "9:00 AM - 5:00 PM"
+    }
+
+RESPONSE (200 OK):
+  {
+    "id": 1,
+    "dispatch_id": 5,
+    "client_id": 2,
+    "status": "SECURELY_DISPATCHED",
+    "staff_user_id": 3,
+    "confirmation_date": "2025-11-27T14:30:00Z",
+    "confirmation_notes": "Document securely packed, no handling restrictions",
+    "device_location": "Building A, Floor 3",
+    "device_timestamp": "2025-11-27T14:30:00Z",
+    "expected_delivery_date": "2025-11-28T17:00:00Z",
+    "expected_delivery_time_window": "9:00 AM - 5:00 PM",
+    "last_update": null,
+    "last_update_message": null,
+    "created_at": "2025-11-27T14:30:00Z",
+    "updated_at": null
+  }
+
+ERRORS:
+  404: Dispatch not found
+  401: Unauthorized
+
+EXAMPLE:
+curl -X POST "http://localhost:8000/api/v1/tracking/dispatch-tracking/5/confirm-dispatch" \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "staff_user_id": 3,
+    "confirmation_notes": "Securely packed with tracking",
+    "device_location": "Office Building A",
+    "expected_delivery_date": "2025-11-28T17:00:00Z",
+    "expected_delivery_time_window": "9:00 AM - 5:00 PM"
+  }'
+
+─────────────────────────────────────────────────────────────────────────────
+1.2 GET DISPATCH TRACKING STATUS
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-tracking/{dispatch_id}
+
+Get current tracking status for a dispatch.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+
+RESPONSE (200 OK):
+  {
+    "id": 1,
+    "dispatch_id": 5,
+    "client_id": 2,
+    "status": "IN_TRANSIT",
+    "staff_user_id": 3,
+    "confirmation_date": "2025-11-27T14:30:00Z",
+    "confirmation_notes": "Securely dispatched",
+    "device_location": "Building A, Floor 3",
+    "expected_delivery_date": "2025-11-28T17:00:00Z",
+    "expected_delivery_time_window": "9:00 AM - 5:00 PM",
+    "last_update": "2025-11-27T16:45:00Z",
+    "last_update_message": "Package in transit to destination",
+    "created_at": "2025-11-27T14:30:00Z",
+    "updated_at": "2025-11-27T16:45:00Z"
+  }
+
+─────────────────────────────────────────────────────────────────────────────
+1.3 GET PENDING CONFIRMATIONS (Staff Mobile)
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-tracking/staff/{staff_user_id}/pending
+
+Get all dispatches awaiting confirmation by a staff member (for mobile app).
+
+PARAMETERS:
+  staff_user_id (path, required): Staff member ID
+
+RESPONSE (200 OK):
+  [
+    {
+      "id": 1,
+      "dispatch_id": 5,
+      "client_id": 2,
+      "status": "PENDING_CONFIRMATION",
+      "staff_user_id": 3,
+      ... (tracking fields)
+    },
+    ...
+  ]
+
+─────────────────────────────────────────────────────────────────────────────
+1.4 GET CONFIRMED DISPATCHES (Staff Mobile)
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-tracking/staff/{staff_user_id}/confirmed?days_back=30
+
+Get all confirmed dispatches by staff member with delivery status.
+
+PARAMETERS:
+  staff_user_id (path, required): Staff member ID
+  days_back (query, optional): Show from past N days (default: 30)
+
+RESPONSE (200 OK):
+  [List of confirmed dispatch tracking records with delivery updates]
+
+================================================================================
+SECTION 2: DELIVERY RECEIPTS - AUTO-POSTED STATUS UPDATES
+================================================================================
+
+Automatic delivery receipt updates from courier/delivery partners are posted
+to the tracking system. All stakeholders receive real-time delivery status.
+
+─────────────────────────────────────────────────────────────────────────────
+2.1 POST DELIVERY RECEIPT (From Partner)
+─────────────────────────────────────────────────────────────────────────────
+
+POST /api/v1/tracking/delivery-receipts/{dispatch_id}
+
+Post automatic delivery receipt/update from delivery partner.
+Updates appear automatically in tracking for all related staff.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+  receipt (body, required):
+    {
+      "receipt_type": string,         # PICKUP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED, EXCEPTION
+      "location": string,             # Current location/hub (optional)
+      "message": string,              # Status message (required)
+      "recipient_name": string,       # Who received (optional)
+      "signed_by": string,            # Signature from recipient (optional)
+      "is_exception": boolean,        # Whether this is problem/exception (default: false)
+      "exception_reason": string,     # Why exception occurred (optional)
+      "exception_details": string,    # Details about exception (optional)
+      "photo_url": string,            # Photo of delivery/exception (optional)
+      "evidence_notes": string        # Additional evidence notes (optional)
+    }
+
+RESPONSE (200 OK):
+  {
+    "id": 1,
+    "dispatch_id": 5,
+    "tracking_id": 1,
+    "client_id": 2,
+    "receipt_type": "IN_TRANSIT",
+    "receipt_timestamp": "2025-11-27T16:45:00Z",
+    "location": "Nairobi Distribution Center",
+    "message": "Package picked up and in transit to destination",
+    "recipient_name": null,
+    "signed_by": null,
+    "is_exception": false,
+    "exception_reason": null,
+    "exception_details": null,
+    "photo_url": null,
+    "created_at": "2025-11-27T16:45:00Z"
+  }
+
+TRACKING STATUS AUTO-UPDATES:
+  • receipt_type = DELIVERED → status = DELIVERY_CONFIRMED
+  • is_exception = true → status = FAILED
+  • Otherwise → status = IN_TRANSIT
+
+EXAMPLE:
+curl -X POST "http://localhost:8000/api/v1/tracking/delivery-receipts/5" \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "receipt_type": "IN_TRANSIT",
+    "location": "Nairobi Hub",
+    "message": "Package in transit",
+    "is_exception": false
+  }'
+
+─────────────────────────────────────────────────────────────────────────────
+2.2 GET DELIVERY RECEIPTS
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/delivery-receipts/{dispatch_id}
+
+Get all delivery receipt updates for a dispatch.
+Shows complete journey from pickup through delivery.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+
+RESPONSE (200 OK):
+  [
+    {
+      "id": 1,
+      "receipt_type": "PICKUP",
+      "receipt_timestamp": "2025-11-27T10:00:00Z",
+      "location": "Office",
+      "message": "Package picked up",
+      "is_exception": false
+    },
+    {
+      "id": 2,
+      "receipt_type": "IN_TRANSIT",
+      "receipt_timestamp": "2025-11-27T16:45:00Z",
+      "location": "Nairobi Hub",
+      "message": "In transit",
+      "is_exception": false
+    },
+    {
+      "id": 3,
+      "receipt_type": "DELIVERED",
+      "receipt_timestamp": "2025-11-28T14:30:00Z",
+      "signed_by": "John Mwangi",
+      "message": "Delivered",
+      "is_exception": false
+    }
+  ]
+
+─────────────────────────────────────────────────────────────────────────────
+2.3 GET LATEST DELIVERY RECEIPT
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/delivery-receipts/{dispatch_id}/latest
+
+Get the most recent delivery receipt/status update.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+
+RESPONSE (200 OK):
+  Single DeliveryReceipt object (most recent)
+
+─────────────────────────────────────────────────────────────────────────────
+2.4 GET CLIENT DELIVERY RECEIPTS
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/delivery-receipts/client/{client_id}/recent?days_back=7
+
+Get recent delivery updates for all documents to a client.
+
+PARAMETERS:
+  client_id (path, required): Client ID
+  days_back (query, optional): Show from past N days (default: 7)
+
+RESPONSE (200 OK):
+  [List of delivery receipts from past N days]
+
+================================================================================
+SECTION 3: DISPATCH COMMENTS - EXPECTATIONS & REQUIREMENTS
+================================================================================
+
+Post follow-up comments, expectations, requirements, and instructions on
+documents. Automatically notifies departments of what is expected.
+
+─────────────────────────────────────────────────────────────────────────────
+3.1 POST DISPATCH COMMENT
+─────────────────────────────────────────────────────────────────────────────
+
+POST /api/v1/tracking/dispatch-comments/{dispatch_id}
+
+Post a comment, expectation, requirement, instruction, or status update.
+Notifies the receiving department what is expected.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+  comment (body, required):
+    {
+      "comment_type": string,         # EXPECTATION, REQUIREMENT, UPDATE, ALERT, INSTRUCTION, STATUS
+      "comment_text": string,         # The actual comment (required, 5-2000 chars)
+      "posted_by_user_id": integer,   # User posting (required)
+      "addressed_to_department": string,  # e.g., "Receiving Department" (optional)
+      "addressed_to_user_id": integer,    # Specific user (optional)
+      "visibility": string,           # INTERNAL, EXTERNAL, PUBLIC (default: INTERNAL)
+      "priority": string,             # LOW, NORMAL, HIGH, URGENT (default: NORMAL)
+      "is_action_item": boolean,      # Whether requires action (default: false)
+      "action_due_date": datetime,    # When action due (optional)
+      "attachment_url": string,       # URL to file/image (optional)
+      "attachment_type": string       # DOCUMENT, IMAGE, INSTRUCTION (optional)
+    }
+
+RESPONSE (200 OK):
+  {
+    "id": 1,
+    "dispatch_id": 5,
+    "tracking_id": 1,
+    "client_id": 2,
+    "comment_type": "EXPECTATION",
+    "comment_text": "Document must be received by close of business Friday",
+    "posted_by_user_id": 1,
+    "addressed_to_department": "Receiving Department",
+    "addressed_to_user_id": null,
+    "visibility": "EXTERNAL",
+    "priority": "HIGH",
+    "is_action_item": true,
+    "action_due_date": "2025-11-28T17:00:00Z",
+    "acknowledged_by_user_id": null,
+    "acknowledged_date": null,
+    "acknowledgement_notes": null,
+    "attachment_url": null,
+    "created_at": "2025-11-27T14:30:00Z",
+    "updated_at": null,
+    "resolved_date": null
+  }
+
+COMMENT TYPES:
+  EXPECTATION - What is expected (e.g., "Must be received by Friday")
+  REQUIREMENT - Mandatory requirement (e.g., "Must be signed upon receipt")
+  UPDATE - Status update (e.g., "Delayed due to weather")
+  ALERT - Warning or alert (e.g., "Handle with care")
+  INSTRUCTION - Specific instruction (e.g., "Store in dry location")
+  STATUS - General status information
+
+VISIBILITY:
+  INTERNAL - Only visible to office staff
+  EXTERNAL - Visible to recipient department
+  PUBLIC - Visible to all
+
+EXAMPLE:
+curl -X POST "http://localhost:8000/api/v1/tracking/dispatch-comments/5" \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "comment_type": "EXPECTATION",
+    "comment_text": "Must sign on receipt and send photo back within 24 hours",
+    "posted_by_user_id": 1,
+    "addressed_to_department": "Client Receiving Dept",
+    "visibility": "EXTERNAL",
+    "priority": "HIGH",
+    "is_action_item": true,
+    "action_due_date": "2025-11-28T17:00:00Z"
+  }'
+
+─────────────────────────────────────────────────────────────────────────────
+3.2 GET DISPATCH COMMENTS
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-comments/{dispatch_id}?comment_type=EXPECTATION&priority=HIGH
+
+Get all comments for a dispatch.
+Shows expectations, requirements, instructions, and updates.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+  comment_type (query, optional): Filter by type
+  priority (query, optional): Filter by priority
+  include_resolved (query, optional): Include resolved action items (default: false)
+
+RESPONSE (200 OK):
+  [List of dispatch comments, ordered by priority and date]
+
+─────────────────────────────────────────────────────────────────────────────
+3.3 GET ACTION ITEMS
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-comments/{dispatch_id}/action-items
+
+Get pending action items for a dispatch.
+Shows tasks that department needs to complete.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+
+RESPONSE (200 OK):
+  [List of comments where is_action_item=true and resolved_date=null]
+
+─────────────────────────────────────────────────────────────────────────────
+3.4 GET EXPECTATIONS & REQUIREMENTS
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-comments/{dispatch_id}/expectations
+
+Get expectations, requirements, and instructions for a dispatch.
+Shows what department is expected to do with the document.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+
+RESPONSE (200 OK):
+  [List of EXPECTATION, REQUIREMENT, and INSTRUCTION type comments]
+
+─────────────────────────────────────────────────────────────────────────────
+3.5 UPDATE DISPATCH COMMENT
+─────────────────────────────────────────────────────────────────────────────
+
+PUT /api/v1/tracking/dispatch-comments/{comment_id}
+
+Update a comment (by original author only).
+Can update text, priority, due date, and action status.
+
+PARAMETERS:
+  comment_id (path, required): Comment ID
+  comment_update (body):
+    {
+      "comment_text": string,      # Updated comment text (optional)
+      "priority": string,          # NEW priority (optional)
+      "action_due_date": datetime, # NEW due date (optional)
+      "is_action_item": boolean    # Change action item status (optional)
+    }
+
+RESPONSE (200 OK):
+  Updated DispatchComment object
+
+─────────────────────────────────────────────────────────────────────────────
+3.6 ACKNOWLEDGE COMMENT / ACTION ITEM
+─────────────────────────────────────────────────────────────────────────────
+
+POST /api/v1/tracking/dispatch-comments/{comment_id}/acknowledge
+
+Department acknowledges receipt of comment/action item.
+Records who acknowledged and their response.
+
+PARAMETERS:
+  comment_id (path, required): Comment ID
+  acknowledgement (body, required):
+    {
+      "acknowledged_by_user_id": integer,     # Who acknowledged (required)
+      "acknowledgement_notes": string         # Response/notes (optional, max 500 chars)
+    }
+
+RESPONSE (200 OK):
+  Updated DispatchComment with acknowledgement fields populated
+
+EXAMPLE:
+curl -X POST "http://localhost:8000/api/v1/tracking/dispatch-comments/1/acknowledge" \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "acknowledged_by_user_id": 5,
+    "acknowledgement_notes": "Acknowledged. Will sign and send photo within 24 hours."
+  }'
+
+─────────────────────────────────────────────────────────────────────────────
+3.7 RESOLVE ACTION ITEM
+─────────────────────────────────────────────────────────────────────────────
+
+POST /api/v1/tracking/dispatch-comments/{comment_id}/resolve
+
+Mark action item as resolved (completed).
+
+PARAMETERS:
+  comment_id (path, required): Comment ID
+
+RESPONSE (200 OK):
+  Updated DispatchComment with resolved_date set to now
+
+================================================================================
+SECTION 4: COMPLETE TRACKING VIEWS
+================================================================================
+
+Get comprehensive dispatch tracking information with all related data.
+
+─────────────────────────────────────────────────────────────────────────────
+4.1 GET COMPLETE DISPATCH TRACKING
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-tracking/{dispatch_id}/complete
+
+Get complete dispatch tracking view for mobile app.
+Shows: confirmation status, delivery receipts, comments, and action items.
+
+PARAMETERS:
+  dispatch_id (path, required): Document dispatch ID
+
+RESPONSE (200 OK):
+  {
+    "dispatch_id": 5,
+    "client_id": 2,
+    "client_name": "ABC Limited",
+    "document_name": "Audit Report",
+    "document_type": "REPORT",
+    "dispatch_date": "2025-11-27T10:00:00Z",
+    "tracking": { DispatchTrackingOut },  # Confirmation details
+    "latest_delivery_receipt": { DeliveryReceiptOut },  # Most recent status
+    "delivery_receipts": [ {...}, {...} ],  # All delivery updates
+    "comments": [ {...}, {...} ],  # All comments and expectations
+    "pending_actions": [ {...} ]  # Unresolved action items
+  }
+
+USAGE:
+Get this endpoint for the complete picture of a document's dispatch
+and delivery status, plus all expectations and actions.
+
+─────────────────────────────────────────────────────────────────────────────
+4.2 GET CLIENT DISPATCH STATUS SUMMARY
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-tracking/client/{client_id}/status-summary?days_back=30
+
+Get status summary of all dispatches to a client.
+Shows current status, latest updates, pending actions for each dispatch.
+
+PARAMETERS:
+  client_id (path, required): Client ID
+  days_back (query, optional): Show from past N days (default: 30)
+
+RESPONSE (200 OK):
+  [
+    {
+      "dispatch_id": 5,
+      "client_name": "ABC Limited",
+      "document_name": "Audit Report",
+      "current_status": "IN_TRANSIT",
+      "last_update": "2025-11-27T16:45:00Z",
+      "last_update_message": "In transit to destination",
+      "expected_delivery_date": "2025-11-28T17:00:00Z",
+      "is_overdue": false,
+      "pending_actions": 2,  # Count of unresolved action items
+      "latest_comment": "Must be received by Friday",
+      "priority_alerts": ["HIGH: Must sign on receipt"]  # HIGH/URGENT comments
+    },
+    ...
+  ]
+
+USAGE:
+Use this for dashboard/overview of all documents sent to a client
+with their current status and pending requirements.
+
+─────────────────────────────────────────────────────────────────────────────
+4.3 GET OVERDUE DISPATCHES
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-tracking/alerts/overdue
+
+Get all overdue dispatches (past expected delivery date).
+Shows critical dispatches needing immediate attention.
+
+PARAMETERS: None
+
+RESPONSE (200 OK):
+  [List of DispatchStatusSummary for overdue documents]
+
+STATUS RULES:
+  • is_overdue = true if expected_delivery_date < now AND status ≠ DELIVERED
+  • Shows pending actions and high/urgent alerts
+
+USAGE:
+Use for alerts and critical follow-up on delayed documents.
+
+─────────────────────────────────────────────────────────────────────────────
+4.4 GET DELIVERY EXCEPTIONS
+─────────────────────────────────────────────────────────────────────────────
+
+GET /api/v1/tracking/dispatch-tracking/alerts/exceptions
+
+Get all delivery exceptions (failed, damaged, lost, etc.).
+Shows critical delivery issues requiring immediate attention.
+
+PARAMETERS: None
+
+RESPONSE (200 OK):
+  [
+    {
+      "dispatch_id": 5,
+      "client_name": "ABC Limited",
+      "document_name": "Audit Report",
+      "receipt_type": "EXCEPTION",
+      "exception_reason": "ADDRESS_NOT_FOUND",
+      "exception_details": "Could not deliver to specified address",
+      "receipt_timestamp": "2025-11-27T14:00:00Z",
+      "location": "Nairobi",
+      "photo_url": "https://..."
+    },
+    ...
+  ]
+
+USAGE:
+Monitor and respond to delivery exceptions and problematic deliveries.
+
+================================================================================
+SECTION 5: MOBILE APP WORKFLOWS
+================================================================================
+
+Typical workflows using the dispatch tracking mobile app.
+
+─────────────────────────────────────────────────────────────────────────────
+WORKFLOW 1: Document Dispatch Confirmation
+─────────────────────────────────────────────────────────────────────────────
+
+1. Staff member prepares document for dispatch
+2. Staff clicks "Confirm Secure Dispatch" in mobile app
+3. App captures:
+   - GPS location
+   - Timestamp
+   - Notes (optional): "Document in secure box, no special handling"
+   - Expected delivery date/time
+4. Backend creates DispatchTracking record
+5. Status: SECURELY_DISPATCHED
+
+REQUEST:
+POST /api/v1/tracking/dispatch-tracking/5/confirm-dispatch
+{
+  "staff_user_id": 3,
+  "confirmation_notes": "Securely packaged, no special handling",
+  "device_location": "Building A, Floor 3",
+  "expected_delivery_date": "2025-11-28T17:00:00Z",
+  "expected_delivery_time_window": "9:00 AM - 5:00 PM"
+}
+
+─────────────────────────────────────────────────────────────────────────────
+WORKFLOW 2: Receiving Department Notifications
+─────────────────────────────────────────────────────────────────────────────
+
+1. Dispatcher confirms document is securely sent
+2. Manager posts expectations/requirements as comments:
+   - "Must sign receipt and send photo back"
+   - "Handle with care - fragile documents"
+   - "Must be received by end of business Friday"
+3. Comments are sent to receiving department
+4. Receiving department acknowledges receipt of requirements
+5. Department completes required actions
+
+POST /api/v1/tracking/dispatch-comments/5
+{
+  "comment_type": "EXPECTATION",
+  "comment_text": "Must be received by end of business Friday",
+  "posted_by_user_id": 1,
+  "addressed_to_department": "Client Receiving Dept",
+  "visibility": "EXTERNAL",
+  "priority": "HIGH",
+  "is_action_item": true,
+  "action_due_date": "2025-11-28T17:00:00Z"
+}
+
+Then receiving department acknowledges:
+POST /api/v1/tracking/dispatch-comments/1/acknowledge
+{
+  "acknowledged_by_user_id": 5,
+  "acknowledgement_notes": "Acknowledged. Will ensure receipt by Friday."
+}
+
+─────────────────────────────────────────────────────────────────────────────
+WORKFLOW 3: Automatic Delivery Updates
+─────────────────────────────────────────────────────────────────────────────
+
+1. Courier system automatically posts updates as document moves:
+   - PICKUP: "Package picked up from office"
+   - IN_TRANSIT: "In transit to destination"
+   - OUT_FOR_DELIVERY: "Out for delivery"
+   - DELIVERED: "Delivered to recipient"
+
+2. Each update is posted automatically to the tracking system:
+
+POST /api/v1/tracking/delivery-receipts/5
+{
+  "receipt_type": "PICKUP",
+  "location": "Office",
+  "message": "Package picked up"
+}
+
+POST /api/v1/tracking/delivery-receipts/5
+{
+  "receipt_type": "IN_TRANSIT",
+  "location": "Nairobi Hub",
+  "message": "In transit to destination"
+}
+
+POST /api/v1/tracking/delivery-receipts/5
+{
+  "receipt_type": "DELIVERED",
+  "recipient_name": "John Mwangi",
+  "signed_by": "J. Mwangi",
+  "message": "Delivered to recipient"
+}
+
+3. Status automatically updates: PENDING → DISPATCHED → IN_TRANSIT → DELIVERED
+
+─────────────────────────────────────────────────────────────────────────────
+WORKFLOW 4: Exception Handling
+─────────────────────────────────────────────────────────────────────────────
+
+1. Delivery exception occurs (address not found, damage, etc.)
+2. Courier posts exception with details and photo:
+
+POST /api/v1/tracking/delivery-receipts/5
+{
+  "receipt_type": "EXCEPTION",
+  "location": "Nairobi",
+  "message": "Could not locate recipient address",
+  "is_exception": true,
+  "exception_reason": "ADDRESS_NOT_FOUND",
+  "exception_details": "Address not found in Westlands area",
+  "photo_url": "https://delivery.com/photo/exception123.jpg"
+}
+
+3. Status: FAILED, is_exception = true
+4. Manager receives URGENT alert
+5. Manager posts follow-up comment:
+   - "Confirm correct address immediately"
+   - "Will arrange alternative delivery"
+6. System tracks resolution until delivered
+
+─────────────────────────────────────────────────────────────────────────────
+WORKFLOW 5: Overdue Tracking
+─────────────────────────────────────────────────────────────────────────────
+
+1. Document has expected_delivery_date set
+2. If delivery not confirmed by that date:
+3. System marks as OVERDUE
+4. GET /api/v1/tracking/dispatch-tracking/alerts/overdue returns it
+5. Manager receives notification
+6. Manager posts urgent comment and arranges follow-up
+
+GET /api/v1/tracking/dispatch-tracking/alerts/overdue
+→ Returns documents past expected delivery date
+
+Then follow up:
+POST /api/v1/tracking/dispatch-comments/5
+{
+  "comment_type": "ALERT",
+  "comment_text": "URGENT: Document is overdue. Contacting delivery partner now.",
+  "priority": "URGENT",
+  "addressed_to_department": "Client Receiving Dept"
+}
+
+================================================================================
+SECTION 6: DATA MODELS & FIELDS
+================================================================================
+
+DISPATCH TRACKING RECORD:
+  id: Unique identifier
+  dispatch_id: Links to original document dispatch
+  client_id: Client receiving the document
+  status: PENDING_CONFIRMATION, SECURELY_DISPATCHED, IN_TRANSIT, DELIVERY_CONFIRMED, FAILED
+  
+  Confirmation:
+    staff_user_id: Who confirmed dispatch
+    confirmation_date: When confirmed
+    confirmation_notes: Special handling notes
+    device_location: GPS location of confirmation
+    device_timestamp: Mobile device timestamp
+  
+  Expected Delivery:
+    expected_delivery_date: When delivery is expected
+    expected_delivery_time_window: Time window (e.g., "9:00 AM - 5:00 PM")
+  
+  Latest Updates:
+    last_update: Most recent status update timestamp
+    last_update_message: Latest message from delivery partner
+
+DELIVERY RECEIPT RECORD:
+  id: Unique identifier
+  dispatch_id: Links to dispatch
+  tracking_id: Links to tracking
+  client_id: Client
+  
+  Receipt Info:
+    receipt_type: PICKUP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED, EXCEPTION
+    receipt_timestamp: When this receipt was posted
+    location: Current location/hub
+    message: Status message
+  
+  Recipient Info:
+    recipient_name: Who received (optional)
+    signed_by: Signature from recipient
+  
+  Exception Info:
+    is_exception: Whether this is an exception
+    exception_reason: Why exception occurred
+    exception_details: Detailed information
+    photo_url: Photo of delivery/exception
+    evidence_notes: Additional evidence
+
+DISPATCH COMMENT RECORD:
+  id: Unique identifier
+  dispatch_id: Links to dispatch
+  tracking_id: Links to tracking
+  client_id: Client
+  
+  Content:
+    comment_type: EXPECTATION, REQUIREMENT, UPDATE, ALERT, INSTRUCTION, STATUS
+    comment_text: The actual comment
+  
+  Routing:
+    posted_by_user_id: Who posted
+    addressed_to_department: Which department
+    addressed_to_user_id: Specific user (optional)
+  
+  Visibility & Priority:
+    visibility: INTERNAL, EXTERNAL, PUBLIC
+    priority: LOW, NORMAL, HIGH, URGENT
+  
+  Action Tracking:
+    is_action_item: Requires action?
+    action_due_date: When action due
+    acknowledged_by_user_id: Who acknowledged
+    acknowledged_date: When acknowledged
+    acknowledgement_notes: Response
+    resolved_date: When action completed
+  
+  Attachments:
+    attachment_url: File/image URL
+    attachment_type: DOCUMENT, IMAGE, INSTRUCTION
+
+================================================================================
+STATUS & FIELD REFERENCE
+================================================================================
+
+TRACKING STATUS VALUES:
+  PENDING_CONFIRMATION - Created, awaiting staff confirmation
+  SECURELY_DISPATCHED - Staff confirmed dispatch
+  IN_TRANSIT - Document is in transit (delivery partner updates)
+  DELIVERY_CONFIRMED - Document delivered to recipient
+  FAILED - Delivery failed/exception occurred
+
+RECEIPT TYPES:
+  PICKUP - Package picked up
+  IN_TRANSIT - In transit
+  OUT_FOR_DELIVERY - Out for delivery
+  DELIVERED - Delivered
+  FAILED - Delivery failed
+  EXCEPTION - Exception occurred (address not found, damage, etc.)
+
+COMMENT TYPES:
+  EXPECTATION - What is expected
+  REQUIREMENT - Mandatory requirement
+  UPDATE - Status update
+  ALERT - Warning or alert
+  INSTRUCTION - Specific instruction
+  STATUS - General status information
+
+VISIBILITY LEVELS:
+  INTERNAL - Only office staff see this
+  EXTERNAL - Visible to recipient/external parties
+  PUBLIC - Visible to all
+
+PRIORITY LEVELS:
+  LOW - Low priority
+  NORMAL - Normal (default)
+  HIGH - High priority
+  URGENT - Urgent, requires immediate attention
+
+DOCUMENT CONDITION:
+  EXCELLENT - No issues
+  GOOD - Minor issues
+  FAIR - Some damage/issues
+  DAMAGED - Significant damage
+  INCOMPLETE - Missing items
+
+================================================================================
+COMMON USE CASES
+================================================================================
+
+USE CASE 1: Rush Delivery Notification
+─────────────────────────────────────────────────────────────────────────────
+1. Manager posts HIGH priority expectation:
+   "This is a RUSH delivery - must be received by tomorrow 2 PM"
+2. Comment visibility: EXTERNAL (sent to recipient)
+3. is_action_item: true, action_due_date: tomorrow 2 PM
+4. System sends notification to recipient
+5. Recipient acknowledges receipt of requirement
+6. Tracking monitors to ensure on-time delivery
+7. If delayed, system alerts manager with URGENT status
+
+USE CASE 2: Fragile Document Handling
+─────────────────────────────────────────────────────────────────────────────
+1. Staff confirms dispatch with note: "Fragile - handle with care"
+2. Manager posts INSTRUCTION comment: "Fragile documents - requires signature"
+3. Dispatcher to courier: "Requires signature on receipt"
+4. Courier includes fragile handling in delivery
+5. Recipient signs and confirms safe receipt
+6. Document handling tracked end-to-end
+
+USE CASE 3: Missing Items Exception
+─────────────────────────────────────────────────────────────────────────────
+1. Courier posts EXCEPTION: quantity mismatch
+2. Receipt shows: "Expected 5 copies, received 4"
+3. Status = FAILED, is_exception = true
+4. Manager receives URGENT alert
+5. Manager posts: "Investigate missing copy immediately"
+6. is_action_item: true assigned to specific user
+7. User investigates and acknowledges
+8. Resolution tracked until complete
+
+USE CASE 4: Client Document Status Check
+─────────────────────────────────────────────────────────────────────────────
+Manager checks status of all documents sent to a client:
+
+GET /api/v1/tracking/dispatch-tracking/client/2/status-summary
+
+Response shows:
+- 5 documents dispatched in past 30 days
+- 3 delivered successfully
+- 1 in transit (expected delivery tomorrow)
+- 1 overdue (expected 2 days ago)
+- Total pending actions: 4
+- High/urgent alerts: 1
+
+Manager can immediately see which documents need attention.
+
+USE CASE 5: Daily Operations Dashboard
+─────────────────────────────────────────────────────────────────────────────
+Dispatch supervisor's morning dashboard:
+
+GET /api/v1/tracking/dispatch-tracking/alerts/overdue
+→ Check for any overdue documents needing follow-up
+
+GET /api/v1/tracking/dispatch-tracking/alerts/exceptions
+→ Check for any delivery exceptions to address
+
+GET /api/v1/tracking/dispatch-tracking/staff/{my_user_id}/confirmed
+→ See all documents I've dispatched and their current status
+
+POST messages to any documents needing attention
+Monitor acknowledgements from receiving departments
+
+================================================================================
+INTEGRATION NOTES
+================================================================================
+
+DELIVERY PARTNER INTEGRATION:
+When integrating with courier/delivery systems:
+
+1. Partner posts receipt updates to:
+   POST /api/v1/tracking/delivery-receipts/{dispatch_id}
+
+2. Provide these fields:
+   - receipt_type: Current status
+   - location: Where package is
+   - message: Status message
+   - signed_by: Recipient signature (on delivery)
+   - is_exception: true if problem
+
+3. System automatically updates tracking status
+4. Stakeholders see real-time updates
+
+API AUTHENTICATION:
+All endpoints require JWT token in Authorization header:
+  Authorization: Bearer <your_jwt_token>
+
+RATE LIMITING:
+Recommended rate limits:
+- 100 requests per minute per user
+- 1000 requests per minute per API key
+
+ERROR HANDLING:
+- 404: Resource not found
+- 401: Unauthorized/invalid token
+- 403: Insufficient permissions
+- 400: Bad request/validation error
+- 500: Server error
+
+================================================================================
+DEPLOYMENT CHECKLIST
+================================================================================
+
+✓ Database migrations created and tested
+✓ Models defined and relationships verified
+✓ Schemas validated with field constraints
+✓ API endpoints implemented and secured
+✓ RBAC configured appropriately
+✓ Error handling implemented
+✓ Test suite created (6/6 passing)
+✓ No breaking changes to existing functionality
+✓ Backward compatible with document dispatch module
+✓ Documentation complete with examples
+✓ Ready for production deployment
+
+================================================================================
+END OF API REFERENCE
+================================================================================
+
+For support or questions, contact the development team.
+Last Updated: November 27, 2025
+API Version: 1.0
+Status: PRODUCTION READY

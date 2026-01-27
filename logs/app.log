@@ -1,0 +1,310 @@
+2025-11-27 23:11:09 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:11:09 - error_handling - ERROR - [error_handling.py:373] - Unhandled exception: RequestValidationMiddleware.__call__() takes 3 positional arguments but 4 were given
+Traceback (most recent call last):
+  File "C:\Users\DELL\AppData\Local\Programs\Python\Python311\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: RequestValidationMiddleware.__call__() takes 3 positional arguments but 4 were given
+2025-11-27 23:28:11 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:28:11 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:28:19 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:28:19 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:28:28 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:28:28 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:28:59 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:28:59 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:29:07 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:29:07 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:29:14 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:29:14 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:30:57 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:30:57 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients "HTTP/1.1 307 Temporary Redirect"
+2025-11-27 23:30:57 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:30:57 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients/ "HTTP/1.1 401 Unauthorized"
+2025-11-27 23:31:44 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:31:44 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:31:44 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:31:44 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:31:44 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:31:44 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:31:44 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:31:44 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:31:44 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:31:44 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:31:44 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:31:44 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:32:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:32:44 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:32:44 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:32:51 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:32:51 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:33:34 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:33:34 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:33:41 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:33:41 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:33:48 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:33:48 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:35:50 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:36:25 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:37:14 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:37:14 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:37:20 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:37:20 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:37:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:37:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:38:24 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:39:38 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:39:38 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:39:45 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:39:45 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:39:52 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:39:52 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:41:21 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:41:21 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients "HTTP/1.1 307 Temporary Redirect"
+2025-11-27 23:41:21 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:41:21 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients/ "HTTP/1.1 401 Unauthorized"
+2025-11-27 23:42:04 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:42:04 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:42:04 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:42:04 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:42:04 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:42:04 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:42:04 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:42:04 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:42:04 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:42:04 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:42:04 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:42:04 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:42:17 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:42:17 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:42:18 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:48:46 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:48:46 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:48:53 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:48:53 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:49:01 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:49:01 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:50:39 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:50:39 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients "HTTP/1.1 307 Temporary Redirect"
+2025-11-27 23:50:39 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:50:39 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients/ "HTTP/1.1 401 Unauthorized"
+2025-11-27 23:51:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:51:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:51:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:51:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:51:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:51:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:51:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:51:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:51:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:51:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:51:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:51:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:51:45 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:53:15 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:53:15 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:53:23 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:53:23 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:53:31 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:53:31 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:55:30 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:55:30 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:55:38 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:55:38 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:55:46 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:55:46 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:57:15 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:15 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients "HTTP/1.1 307 Temporary Redirect"
+2025-11-27 23:57:15 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:15 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients/ "HTTP/1.1 401 Unauthorized"
+2025-11-27 23:57:56 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:56 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:57:56 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:56 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:57:56 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:57 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:57:57 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:57 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:57:57 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:57 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:57:57 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-27 23:57:57 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-27 23:58:14 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-28 00:01:04 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:02:20 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:02:20 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:02:27 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:02:27 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:02:34 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:02:34 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:04:15 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:04:15 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients "HTTP/1.1 307 Temporary Redirect"
+2025-11-28 00:04:15 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:04:15 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients/ "HTTP/1.1 401 Unauthorized"
+2025-11-28 00:05:05 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:05:05 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:05:05 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:05:05 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:05:05 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:05:05 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:05:05 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:05:05 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:05:05 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:05:05 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:05:05 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:05:06 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:05:56 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:05:56 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:06:06 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:06:06 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:06:14 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:06:14 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:07:59 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:07:59 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients "HTTP/1.1 307 Temporary Redirect"
+2025-11-28 00:07:59 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:07:59 - httpx - INFO - [_client.py:1025] - HTTP Request: GET http://testserver/api/v1/clients/ "HTTP/1.1 401 Unauthorized"
+2025-11-28 00:08:47 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:08:47 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:08:47 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:08:47 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:08:47 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:08:47 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:08:47 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:08:47 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:08:47 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:08:47 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:08:47 - asyncio - DEBUG - [proactor_events.py:633] - Using proactor: IocpProactor
+2025-11-28 00:08:47 - httpx - INFO - [_client.py:1025] - HTTP Request: POST http://testserver/api/v1/auth/token "HTTP/1.1 422 Unprocessable Entity"
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: INSERT
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: SELECT
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: DROP
+2025-11-28 00:09:06 - input_validation - WARNING - [input_validation.py:61] - Suspicious SQL pattern detected in input: --
+2026-01-09 19:48:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 19:48:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 19:53:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 19:53:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 19:58:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 19:58:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:03:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:03:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:08:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:08:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:13:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:13:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:18:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:18:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:23:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:23:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:28:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:28:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:33:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:33:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:38:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:38:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 20:43:47 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 20:43:47 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 21:26:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 21:26:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 21:31:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 21:31:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 21:36:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 21:36:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 21:41:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 21:41:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 21:46:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 21:46:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 21:51:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 21:51:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 21:56:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 21:56:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 22:01:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 22:01:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 22:06:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 22:06:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed
+2026-01-09 22:11:18 - rate_limiting - DEBUG - [rate_limiting.py:128] - Rate limiter cleanup: removed 0 expired entries
+2026-01-09 22:11:18 - main - DEBUG - [main.py:106] - Rate limiter cleanup completed

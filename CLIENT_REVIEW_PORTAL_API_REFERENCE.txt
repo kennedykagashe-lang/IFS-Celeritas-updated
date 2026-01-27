@@ -1,0 +1,299 @@
+================================================================================
+CLIENT REVIEW PORTAL - QUICK API REFERENCE GUIDE
+================================================================================
+
+================================================================================
+SETUP A NEW REVIEW FOR ENGAGEMENT
+================================================================================
+
+Endpoint: POST /api/v1/reviews/reviews/create
+Required Role: Partner, Manager, Admin
+
+Request Body:
+{
+  "engagement_id": "A2025-ABC123",
+  "service_type": "Accounting",
+  "scope_of_review": "Review of all accounting entries and reconciliations",
+  "review_deadline": "2025-12-15T17:00:00Z"
+}
+
+Response: ClientReviewOut
+{
+  "id": 1,
+  "engagement_id": "A2025-ABC123",
+  "client_id": 5,
+  "service_type": "Accounting",
+  "review_code": "A2025-ABC123-REV1",
+  "status": "Active",
+  "total_comments": 0,
+  "total_responses": 0,
+  "initiated_by_user_id": 2,
+  "initiated_at": "2025-11-27T10:00:00Z"
+}
+
+================================================================================
+EDIT REVIEW (Before Engagement Closes)
+================================================================================
+
+Endpoint: PUT /api/v1/reviews/reviews/{review_id}
+Required Role: Partner, Manager, Admin
+
+Request Body (all optional):
+{
+  "scope_of_review": "Updated scope...",
+  "review_deadline": "2025-12-31T17:00:00Z",
+  "status": "In Progress"
+}
+
+Response: Updated ClientReviewOut
+
+================================================================================
+ADD CLIENT COMMENT/SUGGESTION
+================================================================================
+
+Endpoint: POST /api/v1/reviews/reviews/{review_id}/comments
+Required Role: Admin, Partner, Manager
+
+Request Body:
+{
+  "comment_type": "Suggestion",
+  "comment_text": "Consider using accrual basis for better accuracy",
+  "work_area": "Journal Entries",
+  "addressed_to_role": "Senior Accountant",
+  "addressed_to_user_id": null,
+  "priority": "Medium"
+}
+
+Response: ReviewCommentOut
+{
+  "id": 15,
+  "review_id": 1,
+  "engagement_id": "A2025-ABC123",
+  "client_id": 5,
+  "comment_type": "Suggestion",
+  "comment_text": "Consider using accrual basis for better accuracy",
+  "work_area": "Journal Entries",
+  "addressed_to_role": "Senior Accountant",
+  "priority": "Medium",
+  "status": "Pending Review",
+  "submitted_by_user_id": 3,
+  "submitted_at": "2025-11-27T12:30:00Z"
+}
+
+================================================================================
+LIST ALL COMMENTS IN REVIEW
+================================================================================
+
+Endpoint: GET /api/v1/reviews/reviews/{review_id}/comments
+Optional Query Parameters:
+  - comment_type: "Feedback" | "Suggestion" | "Issue" | "Clarification"
+  - priority: "Low" | "Medium" | "High" | "Critical"
+
+Response: Array of ReviewCommentOut
+
+================================================================================
+TEAM RESPONDS TO COMMENT
+================================================================================
+
+Endpoint: POST /api/v1/reviews/reviews/comments/{comment_id}/response
+Required Role: Partner, Manager, Associate, Admin
+
+Request Body:
+{
+  "response_text": "We will implement accrual basis starting next month",
+  "action_taken": "Accepted",
+  "modifications_made": "Updated accounting policy for FY2026"
+}
+
+Response: ReviewResponseOut
+{
+  "id": 8,
+  "comment_id": 15,
+  "review_id": 1,
+  "response_text": "We will implement accrual basis starting next month",
+  "action_taken": "Accepted",
+  "responded_by_user_id": 7,
+  "responded_at": "2025-11-27T14:00:00Z",
+  "response_status": "Submitted"
+}
+
+================================================================================
+GET REVIEW SUMMARY WITH STATISTICS
+================================================================================
+
+Endpoint: GET /api/v1/reviews/reviews/{review_id}/summary
+Required Role: Partner, Manager, Associate, Admin
+
+Response: ReviewSummaryOut
+{
+  "review_id": 1,
+  "review_code": "A2025-ABC123-REV1",
+  "engagement_id": "A2025-ABC123",
+  "service_type": "Accounting",
+  "status": "Active",
+  "total_comments": 3,
+  "total_responses": 1,
+  "comments_by_type": {
+    "Suggestion": 2,
+    "Issue": 1
+  },
+  "comments_by_priority": {
+    "Medium": 2,
+    "High": 1
+  },
+  "comments_by_status": {
+    "Pending Review": 2,
+    "Responded": 1
+  },
+  "critical_issues_count": 0,
+  "completion_percentage": 33
+}
+
+================================================================================
+GET ENGAGEMENT REVIEWS STATUS
+================================================================================
+
+Endpoint: GET /api/v1/reviews/engagements/{engagement_id}/reviews-status
+Required Role: Partner, Manager, Associate, Admin
+
+Response:
+{
+  "engagement_id": "A2025-ABC123",
+  "total_reviews": 2,
+  "active_reviews": 1,
+  "completed_reviews": 1,
+  "reviews": [
+    {
+      "review_id": 1,
+      "review_code": "A2025-ABC123-REV1",
+      "service_type": "Accounting",
+      "status": "Active",
+      "total_comments": 3,
+      "total_responses": 1,
+      "completion_percentage": 33,
+      "review_deadline": "2025-12-15T17:00:00Z",
+      "is_overdue": false
+    }
+  ]
+}
+
+================================================================================
+ASSIGN COMMENTS TO TEAM MEMBER
+================================================================================
+
+Use addressed_to_user_id field when adding comment:
+{
+  "comment_type": "Issue",
+  "comment_text": "The depreciation calculation needs review",
+  "work_area": "Fixed Assets",
+  "addressed_to_user_id": 7,  <- Specific team member
+  "priority": "High"
+}
+
+Get Comments Assigned to You:
+Endpoint: GET /api/v1/reviews/reviews/team-member/{your_user_id}/assigned-comments
+Optional Query: ?status_filter=Pending Review
+
+================================================================================
+COMMENT STATUSES
+================================================================================
+
+Pending Review  - Comment submitted, awaiting team response
+Responded       - Team has submitted response
+Acknowledged    - Client acknowledged the response
+
+Comment Types:
+- Feedback: General positive/negative feedback
+- Suggestion: Suggested improvement or change
+- Issue: Problem or concern identified
+- Clarification: Request for clarification
+
+Priority Levels:
+- Low: Nice to have, not urgent
+- Medium: Should be addressed soon
+- High: Important, needs prompt attention
+- Critical: Urgent, affects engagement quality
+
+================================================================================
+RESPONSE ACTIONS
+================================================================================
+
+Accepted   - Team agrees with comment and will implement suggestion
+Declined   - Team disagrees with comment, explained in response
+Clarified  - Team clarifies the comment or addresses misconception
+Modified   - Changes were made in response to comment
+
+================================================================================
+REVIEW STATUS FLOW
+================================================================================
+
+Active ──> Pending Response ──> Completed ──> Closed
+         (when deadline passes)  (all comments    (archive)
+                                  responded)
+
+Reviews can be cancelled:
+Active ──> Cancelled (before any comments added)
+
+================================================================================
+COMMON USE CASES
+================================================================================
+
+1. SETUP REVIEW FOR NEW ENGAGEMENT
+   POST /reviews/create
+   Include service_type and review_deadline
+
+2. CLIENT PROVIDES FEEDBACK
+   POST /reviews/{review_id}/comments
+   Add comment with priority and addressed_to info
+
+3. TEAM RESPONDS TO FEEDBACK
+   POST /reviews/comments/{comment_id}/response
+   Provide response_text and action_taken
+
+4. VIEW ENGAGEMENT PROGRESS
+   GET /reviews/engagements/{engagement_id}/reviews-status
+   See all reviews and completion status
+
+5. GET ASSIGNED COMMENTS
+   GET /reviews/team-member/{user_id}/assigned-comments
+   See all comments addressed to you
+
+6. CLOSE REVIEW
+   PUT /reviews/{review_id}
+   Set status to "Completed"
+
+================================================================================
+ERROR RESPONSES
+================================================================================
+
+404 Not Found:
+{
+  "detail": "Review not found"
+}
+
+400 Bad Request:
+{
+  "detail": "Cannot edit review after engagement closes"
+}
+
+403 Forbidden:
+{
+  "detail": "Not authorized to perform this action"
+}
+
+================================================================================
+AUTHENTICATION
+================================================================================
+
+All endpoints require JWT token in Authorization header:
+Authorization: Bearer {your_jwt_token}
+
+Obtain token: POST /api/v1/auth/token
+{
+  "email": "user@firm.com",
+  "password": "your_password"
+}
+
+================================================================================
+END OF QUICK REFERENCE
+================================================================================

@@ -1,0 +1,1126 @@
+================================================================================
+IFS CELERITAS - CHAT & CALLING MODULE - DEPLOYMENT GUIDE
+================================================================================
+Version: 1.0.0
+Last Updated: November 27, 2025
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. Prerequisites & Requirements
+2. Installation & Setup
+3. Database Configuration
+4. WebSocket Setup
+5. File Storage Configuration
+6. Security Configuration
+7. Performance Tuning
+8. Deployment Checklist
+9. Troubleshooting
+10. Monitoring & Logging
+11. Backup & Recovery
+12. Scaling for Production
+
+================================================================================
+1. PREREQUISITES & REQUIREMENTS
+================================================================================
+
+System Requirements:
+  - Python 3.8+
+  - FastAPI 0.95+
+  - SQLAlchemy 1.4+
+  - Pydantic 2.0+
+  - PostgreSQL 12+ (recommended for production)
+  - Redis 6+ (optional, for caching/sessions)
+  - 2GB RAM minimum (4GB+ recommended)
+  - 50GB disk space (for attachments/logs)
+
+Python Dependencies (automatically installed):
+  - fastapi==0.95.0
+  - uvicorn==0.21.0
+  - sqlalchemy==1.4.48
+  - pydantic==2.0.0
+  - python-jose[cryptography]==3.3.0
+  - passlib[bcrypt]==1.7.4
+  - python-multipart==0.0.6
+  - aiofiles==23.1.0
+  - websockets==11.0
+
+Optional Dependencies (recommended):
+  - redis==4.5.0 (for caching)
+  - gunicorn==20.1.0 (production server)
+  - python-dotenv==1.0.0 (env management)
+  - psycopg2-binary==2.9.6 (PostgreSQL driver)
+
+Network Requirements:
+  - Outbound: Port 5432 (PostgreSQL)
+  - Outbound: Port 6379 (Redis, optional)
+  - Inbound: Port 8000 (API)
+  - Inbound: Port 443 (HTTPS, production)
+  - WebSocket: TCP persistent connection
+
+
+================================================================================
+2. INSTALLATION & SETUP
+================================================================================
+
+2.1 Initial Installation
+────────────────────────
+
+# Clone the repository
+git clone https://github.com/ifscms/ifscms.git
+cd ifscms
+
+# Create virtual environment
+python -m venv venv
+
+# Activate virtual environment
+# On Windows:
+venv\Scripts\activate
+# On Linux/Mac:
+source venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Install chat module (if separate package)
+pip install -e .
+
+
+2.2 Environment Configuration
+──────────────────────────────
+
+Create .env file in root directory:
+
+# Database Configuration
+DATABASE_URL=postgresql://user:password@localhost/ifscms_db
+
+# FastAPI Configuration
+SECRET_KEY=your-secret-key-min-32-chars-change-for-production
+DEBUG=false
+LOG_LEVEL=INFO
+
+# JWT Configuration
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+REFRESH_TOKEN_EXPIRE_DAYS=7
+
+# File Upload Configuration
+UPLOAD_DIR=/var/ifscms/uploads
+MAX_FILE_SIZE_MB=100
+ALLOWED_FILE_TYPES=pdf,docx,xlsx,jpg,png,mp4,mov,zip
+
+# Redis Configuration (optional)
+REDIS_URL=redis://localhost:6379/0
+
+# Chat Module Configuration
+CHAT_MESSAGE_MAX_LENGTH=5000
+CHAT_MAX_ROOMS_PER_USER=50
+WEBSOCKET_HEARTBEAT_INTERVAL=30
+WEBSOCKET_TIMEOUT=300
+
+# Logging Configuration
+LOG_FILE=/var/log/ifscms/app.log
+LOG_FILE_SIZE_MB=100
+LOG_BACKUP_COUNT=10
+
+# Email Configuration (for notifications)
+SMTP_SERVER=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=notifications@ifscms.com
+SMTP_PASSWORD=your-password
+
+# CORS Configuration
+ALLOWED_ORIGINS=http://localhost:3000,https://ifscms.example.com
+
+# Rate Limiting
+RATE_LIMIT_ENABLED=true
+RATE_LIMIT_MESSAGES_PER_HOUR=1000
+
+
+2.3 Environment Variables Reference
+────────────────────────────────────
+
+CRITICAL SETTINGS (Must change for production):
+  SECRET_KEY          - Min 32 characters, use random string
+  DATABASE_URL        - Production PostgreSQL connection
+  ALLOWED_ORIGINS     - Your frontend domains only
+
+IMPORTANT SETTINGS:
+  ACCESS_TOKEN_EXPIRE_MINUTES  - 30-60 minutes recommended
+  DEBUG                        - false in production
+  LOG_LEVEL                    - INFO or WARNING in production
+
+OPTIONAL SETTINGS:
+  REDIS_URL           - If using Redis caching
+  SMTP_*              - If sending email notifications
+  RATE_LIMIT_*        - Adjust for your user volume
+
+
+================================================================================
+3. DATABASE CONFIGURATION
+================================================================================
+
+3.1 PostgreSQL Setup
+────────────────────
+
+# Connect to PostgreSQL as admin
+psql -U postgres
+
+# Create database
+CREATE DATABASE ifscms_db;
+
+# Create user
+CREATE USER ifscms_user WITH PASSWORD 'strong_password_here';
+
+# Grant permissions
+GRANT ALL PRIVILEGES ON DATABASE ifscms_db TO ifscms_user;
+
+# Connect to database
+\c ifscms_db
+
+# Grant additional permissions
+GRANT ALL ON SCHEMA public TO ifscms_user;
+
+# Exit
+\q
+
+
+3.2 SQLite Setup (Development Only)
+────────────────────────────────────
+
+DATABASE_URL=sqlite:///./ifscms.db
+
+NOTE: SQLite not recommended for production. Only use for local development.
+- No concurrent write support
+- Limited query optimization
+- No built-in replication
+
+
+3.3 Database Initialization
+────────────────────────────
+
+# Run application once to create tables
+uvicorn main:app --reload
+
+# Tables created automatically:
+- users
+- chat_rooms
+- chat_room_members
+- chat_messages
+- chat_attachments
+- chat_reactions
+- direct_messages
+- call_logs
+- user_presence
+
+
+3.4 Database Optimization
+──────────────────────────
+
+# Create indexes for better performance
+
+psql -U ifscms_user -d ifscms_db << EOF
+
+-- Chat message indexes
+CREATE INDEX idx_chat_messages_room_id 
+  ON chat_messages(room_id, sent_date DESC);
+CREATE INDEX idx_chat_messages_user_id 
+  ON chat_messages(sender_user_id);
+CREATE INDEX idx_chat_messages_deleted 
+  ON chat_messages(is_deleted, sent_date DESC);
+
+-- Chat room indexes
+CREATE INDEX idx_chat_rooms_user 
+  ON chat_room_members(user_id, is_active_member);
+CREATE INDEX idx_chat_rooms_active 
+  ON chat_rooms(is_deleted, created_date DESC);
+
+-- Direct message indexes
+CREATE INDEX idx_direct_messages_users 
+  ON direct_messages(from_user_id, to_user_id, sent_date DESC);
+CREATE INDEX idx_direct_messages_unread 
+  ON direct_messages(to_user_id, is_read);
+
+-- Call log indexes
+CREATE INDEX idx_call_logs_users 
+  ON call_logs(initiator_user_id, initiated_date DESC);
+CREATE INDEX idx_call_logs_recipient 
+  ON call_logs(recipient_user_id);
+
+-- Presence indexes
+CREATE INDEX idx_user_presence_status 
+  ON user_presence(status);
+
+-- Full-text search index
+CREATE INDEX idx_chat_messages_text 
+  ON chat_messages USING GIN(to_tsvector('english', message_text));
+
+EOF
+
+
+3.5 Backup Strategy
+────────────────────
+
+# Daily automated backup script
+# Create file: /opt/ifscms/backup.sh
+
+#!/bin/bash
+
+BACKUP_DIR="/var/backups/ifscms"
+DB_NAME="ifscms_db"
+DB_USER="ifscms_user"
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+
+# Create backup directory
+mkdir -p $BACKUP_DIR
+
+# Backup database
+pg_dump -U $DB_USER -d $DB_NAME \
+  | gzip > $BACKUP_DIR/ifscms_db_$TIMESTAMP.sql.gz
+
+# Backup uploaded files
+tar -czf $BACKUP_DIR/ifscms_uploads_$TIMESTAMP.tar.gz \
+  /var/ifscms/uploads
+
+# Keep only last 30 days
+find $BACKUP_DIR -name "*.gz" -mtime +30 -delete
+
+echo "Backup completed: $TIMESTAMP"
+
+# Schedule with cron (daily at 2 AM):
+# 0 2 * * * /opt/ifscms/backup.sh
+
+
+================================================================================
+4. WEBSOCKET SETUP
+================================================================================
+
+4.1 WebSocket Configuration
+────────────────────────────
+
+The Chat module includes built-in WebSocket support for real-time messaging.
+
+Key Settings:
+  WEBSOCKET_HEARTBEAT_INTERVAL = 30 seconds
+  WEBSOCKET_TIMEOUT = 300 seconds (5 minutes)
+  Max connections per user = 5 (configurable)
+
+The WebSocket endpoint is at:
+  /api/v1/chat/ws/{user_id}
+
+
+4.2 Connection Manager
+──────────────────────
+
+The ConnectionManager class handles:
+  - User connection tracking
+  - Message broadcasting
+  - Room-specific broadcasts
+  - Automatic reconnection
+
+Features:
+  - Maintains in-memory connection pool
+  - Broadcasts to multiple clients per user
+  - Graceful disconnection handling
+  - JSON message routing
+
+
+4.3 Heartbeat & Keep-Alive
+───────────────────────────
+
+The server sends heartbeat messages every 30 seconds to keep connections alive.
+
+Heartbeat Message:
+{
+  "type": "heartbeat",
+  "timestamp": "2025-11-27T14:35:00Z"
+}
+
+Client should acknowledge with:
+{
+  "type": "heartbeat_ack",
+  "timestamp": "2025-11-27T14:35:00Z"
+}
+
+Connection closes after 5 minutes without activity.
+
+
+4.4 Production WebSocket Setup
+───────────────────────────────
+
+For production, configure:
+
+# nginx configuration for WebSocket proxy
+upstream ifscms_app {
+    server localhost:8000;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name api.ifscms.com;
+
+    # WebSocket proxy
+    location /api/v1/chat/ws {
+        proxy_pass http://ifscms_app;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        
+        # Increase timeouts for WebSocket
+        proxy_connect_timeout 7d;
+        proxy_send_timeout 7d;
+        proxy_read_timeout 7d;
+    }
+
+    # Regular API proxy
+    location /api {
+        proxy_pass http://ifscms_app;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+
+================================================================================
+5. FILE STORAGE CONFIGURATION
+================================================================================
+
+5.1 Local File Storage
+──────────────────────
+
+For development and small deployments:
+
+# Create upload directory
+mkdir -p /var/ifscms/uploads
+
+# Set permissions
+chmod 755 /var/ifscms/uploads
+chown www-data:www-data /var/ifscms/uploads
+
+# Configure in .env
+UPLOAD_DIR=/var/ifscms/uploads
+
+Limitations:
+- Single server only
+- No built-in redundancy
+- Requires external backup
+- No access control
+
+
+5.2 S3-Compatible Storage
+──────────────────────────
+
+For production and multi-server deployments:
+
+Install boto3:
+pip install boto3
+
+Configure in .env:
+AWS_ACCESS_KEY_ID=your-key
+AWS_SECRET_ACCESS_KEY=your-secret
+AWS_S3_BUCKET=ifscms-uploads
+AWS_S3_REGION=us-east-1
+AWS_S3_ENDPOINT=https://s3.amazonaws.com
+
+Or for MinIO/DigitalOcean Spaces:
+AWS_S3_ENDPOINT=https://nyc3.digitaloceanspaces.com
+AWS_S3_BUCKET=ifscms
+
+Code integration:
+from boto3 import client
+
+s3_client = client(
+    's3',
+    aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+    aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+    endpoint_url=settings.AWS_S3_ENDPOINT,
+    region_name=settings.AWS_S3_REGION
+)
+
+# Upload file
+s3_client.upload_file(
+    'local_file.pdf',
+    settings.AWS_S3_BUCKET,
+    'uploads/file.pdf'
+)
+
+
+5.3 File Storage Cleanup
+─────────────────────────
+
+# Create cleanup script: /opt/ifscms/cleanup_attachments.py
+
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+
+UPLOAD_DIR = "/var/ifscms/uploads"
+MAX_AGE_DAYS = 30  # Delete files older than 30 days
+
+def cleanup_old_files():
+    cutoff_date = datetime.now() - timedelta(days=MAX_AGE_DAYS)
+    
+    for root, dirs, files in os.walk(UPLOAD_DIR):
+        for file in files:
+            filepath = Path(root) / file
+            file_age = datetime.fromtimestamp(filepath.stat().st_mtime)
+            
+            if file_age < cutoff_date:
+                filepath.unlink()
+                print(f"Deleted: {filepath}")
+
+if __name__ == "__main__":
+    cleanup_old_files()
+
+# Schedule with cron (daily at 3 AM):
+# 0 3 * * * cd /opt/ifscms && python cleanup_attachments.py
+
+
+5.4 Storage Quotas
+───────────────────
+
+Per-user upload limits:
+  - 500 MB per user per month
+  - 100 MB per file
+  - 50 files per hour
+
+Enforce in code:
+from sqlalchemy import func
+
+def check_user_quota(user_id: int, db: Session):
+    current_month = datetime.now().replace(day=1)
+    
+    total_size = db.query(func.sum(ChatAttachment.file_size))\
+        .join(ChatMessage)\
+        .filter(
+            ChatMessage.sender_user_id == user_id,
+            ChatAttachment.created_date >= current_month
+        ).scalar() or 0
+    
+    return total_size < 500_000_000  # 500 MB
+
+
+================================================================================
+6. SECURITY CONFIGURATION
+================================================================================
+
+6.1 JWT Security
+────────────────
+
+# Generate secure secret key
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+
+Store in .env (NOT in code):
+SECRET_KEY=your-generated-secret-here
+
+Change frequency: Every 6 months or if compromised
+
+Token settings:
+  ACCESS_TOKEN_EXPIRE_MINUTES=30      # Short-lived access token
+  REFRESH_TOKEN_EXPIRE_DAYS=7         # Longer-lived refresh token
+
+Validate tokens on every request:
+@router.get("/endpoint")
+def protected_endpoint(
+    current_user: User = Depends(has_role(["Admin"]))
+):
+    # Only authenticated Admin users can access
+
+
+6.2 CORS Configuration
+──────────────────────
+
+In main.py:
+
+from fastapi.middleware.cors import CORSMiddleware
+
+allowed_origins = settings.ALLOWED_ORIGINS.split(",")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+In .env:
+ALLOWED_ORIGINS=https://frontend.ifscms.com,https://app.ifscms.com
+
+
+6.3 HTTPS/TLS
+──────────────
+
+Production deployment must use HTTPS.
+
+Self-signed certificate (testing only):
+openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365
+
+Run with SSL:
+uvicorn main:app --host 0.0.0.0 --port 443 \
+  --ssl-keyfile=key.pem --ssl-certfile=cert.pem
+
+Production: Use reverse proxy (nginx) with Let's Encrypt:
+certbot certonly --standalone -d api.ifscms.com
+
+
+6.4 Rate Limiting & DDoS Protection
+────────────────────────────────────
+
+In .env:
+RATE_LIMIT_ENABLED=true
+RATE_LIMIT_MESSAGES_PER_HOUR=1000
+RATE_LIMIT_UPLOADS_PER_HOUR=50
+
+Configure nginx rate limiting:
+limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=upload_limit:10m rate=1r/s;
+
+location /api/v1/chat {
+    limit_req zone=api_limit burst=20 nodelay;
+    proxy_pass http://ifscms_app;
+}
+
+location /api/v1/chat/upload {
+    limit_req zone=upload_limit burst=5 nodelay;
+    proxy_pass http://ifscms_app;
+}
+
+
+6.5 Database Security
+──────────────────────
+
+# Create restricted database user
+CREATE USER ifscms_readonly WITH PASSWORD 'readonly_password';
+GRANT USAGE ON SCHEMA public TO ifscms_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO ifscms_readonly;
+
+# Use different credentials for:
+- Read-only reporting (ifscms_readonly)
+- Application (ifscms_user)
+- Admin (postgres or admin account)
+
+# Enable SSL connections
+ssl = on
+ssl_cert_file = '/var/lib/postgresql/server.crt'
+ssl_key_file = '/var/lib/postgresql/server.key'
+
+# Require SSL in pg_hba.conf
+hostssl all all 0.0.0.0/0 md5
+
+
+6.6 Audit Logging
+──────────────────
+
+Enable logging for compliance:
+
+# Create audit table
+CREATE TABLE audit_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER,
+    action VARCHAR(255),
+    resource_type VARCHAR(100),
+    resource_id INTEGER,
+    old_value TEXT,
+    new_value TEXT,
+    timestamp TIMESTAMP DEFAULT NOW(),
+    ip_address INET
+);
+
+# Log user actions
+def log_action(user_id, action, resource_type, resource_id, new_value):
+    audit = AuditLog(
+        user_id=user_id,
+        action=action,
+        resource_type=resource_type,
+        resource_id=resource_id,
+        new_value=json.dumps(new_value)
+    )
+    db.add(audit)
+    db.commit()
+
+
+================================================================================
+7. PERFORMANCE TUNING
+================================================================================
+
+7.1 Database Connection Pooling
+─────────────────────────────────
+
+In config.py:
+
+engine = create_engine(
+    DATABASE_URL,
+    pool_size=20,
+    max_overflow=40,
+    pool_pre_ping=True,
+    pool_recycle=3600
+)
+
+Settings explained:
+- pool_size: Number of persistent connections
+- max_overflow: Additional connections under load
+- pool_pre_ping: Check connection before use
+- pool_recycle: Recycle connections after 1 hour
+
+
+7.2 Caching with Redis
+───────────────────────
+
+Install Redis:
+apt-get install redis-server
+
+Configure FastAPI caching:
+from redis import Redis
+from cachetools import TTLCache
+
+redis_client = Redis.from_url(settings.REDIS_URL)
+
+# Cache user presence for 5 minutes
+def get_user_presence(user_id: int):
+    cache_key = f"presence:{user_id}"
+    
+    # Check cache
+    cached = redis_client.get(cache_key)
+    if cached:
+        return json.loads(cached)
+    
+    # Query database
+    presence = db.query(UserPresence).filter(...).first()
+    
+    # Store in cache
+    redis_client.setex(
+        cache_key,
+        300,  # 5 minutes
+        json.dumps(presence)
+    )
+    
+    return presence
+
+
+7.3 Query Optimization
+───────────────────────
+
+Use eager loading for relationships:
+
+# Instead of:
+messages = db.query(ChatMessage).all()
+for msg in messages:
+    print(msg.sender.name)  # N+1 query problem!
+
+# Use:
+from sqlalchemy.orm import joinedload
+
+messages = db.query(ChatMessage)\
+    .options(joinedload(ChatMessage.sender))\
+    .all()
+
+
+7.4 Pagination
+────────────────
+
+Always paginate large result sets:
+
+@router.get("/rooms/{room_id}/messages")
+def get_messages(
+    room_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(20, ge=1, le=100)
+):
+    messages = db.query(ChatMessage)\
+        .filter(ChatMessage.room_id == room_id)\
+        .offset(skip)\
+        .limit(limit)\
+        .all()
+    
+    return messages
+
+
+7.5 Async Processing
+──────────────────────
+
+For long-running tasks (file processing, notifications):
+
+from celery import Celery
+
+celery_app = Celery('ifscms')
+
+@celery_app.task
+def process_uploaded_file(attachment_id: int):
+    # Virus scan
+    # Generate thumbnail
+    # Index for search
+    pass
+
+# In route:
+process_uploaded_file.delay(attachment_id)
+
+
+================================================================================
+8. DEPLOYMENT CHECKLIST
+================================================================================
+
+Pre-Deployment:
+
+☐ All environment variables set in .env
+☐ Database created and migrated
+☐ Upload directory created with proper permissions
+☐ Secret key generated and stored securely
+☐ SSL certificates obtained/generated
+☐ Redis configured (if using caching)
+☐ Backup strategy implemented
+☐ Logging configured
+☐ Rate limiting configured
+☐ CORS origins configured
+
+Deployment:
+
+☐ Clone repository on production server
+☐ Create virtual environment
+☐ Install dependencies: pip install -r requirements.txt
+☐ Copy .env file (from secure storage)
+☐ Run database migrations
+☐ Create superuser/admin account
+☐ Configure reverse proxy (nginx)
+☐ Start application with gunicorn
+☐ Verify SSL certificate
+☐ Set up monitoring and alerts
+☐ Configure log rotation
+
+Post-Deployment:
+
+☐ Test all endpoints with integration tests
+☐ Verify WebSocket connections
+☐ Test file uploads with large files
+☐ Test authentication and authorization
+☐ Monitor error logs for issues
+☐ Load test to verify performance
+☐ Backup database
+☐ Document deployment details
+☐ Set up health checks
+☐ Configure automated backups
+
+
+================================================================================
+9. TROUBLESHOOTING
+================================================================================
+
+9.1 Common Issues
+──────────────────
+
+WebSocket Connection Refused:
+- Check firewall allows port 8000
+- Verify reverse proxy WebSocket configuration
+- Check ALLOWED_ORIGINS in .env
+- Test with curl: curl -i -N -H "Connection: Upgrade" \
+                       -H "Upgrade: websocket" http://localhost:8000/api/v1/chat/ws/1
+
+Database Connection Error:
+- Check DATABASE_URL in .env
+- Verify PostgreSQL is running: systemctl status postgresql
+- Test connection: psql -U user -d database
+- Check firewall port 5432
+- Verify credentials in .env
+
+Slow Message Loading:
+- Check database indexes created (see 3.4)
+- Verify pagination parameters (limit<=100)
+- Check for missing indexes
+- Monitor database query performance
+- Consider caching frequently accessed data
+
+File Upload Failures:
+- Verify upload directory has write permissions: chmod 755
+- Check disk space: df -h
+- Verify MAX_FILE_SIZE_MB setting
+- Check for file type restrictions
+- Monitor disk usage regularly
+
+High Memory Usage:
+- Check connection pool settings (reduce pool_size)
+- Verify no memory leaks in WebSocket connections
+- Monitor active connections: netstat -an | grep ESTABLISHED
+- Restart application periodically
+
+
+9.2 Debug Mode
+────────────────
+
+Enable debug logging:
+
+In .env:
+DEBUG=true
+LOG_LEVEL=DEBUG
+
+Run with verbose logging:
+uvicorn main:app --log-level debug --reload
+
+Check logs:
+tail -f /var/log/ifscms/app.log
+
+
+9.3 Performance Monitoring
+────────────────────────────
+
+Monitor key metrics:
+- API response time: target <100ms
+- WebSocket latency: target <50ms
+- Database connection pool utilization
+- Memory usage
+- Disk space (uploads)
+- Active connections
+
+
+================================================================================
+10. MONITORING & LOGGING
+================================================================================
+
+10.1 Structured Logging
+────────────────────────
+
+Configure in main.py:
+
+import logging
+from logging.handlers import RotatingFileHandler
+
+log_format = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+logging.basicConfig(format=log_format)
+
+# File handler with rotation
+file_handler = RotatingFileHandler(
+    '/var/log/ifscms/app.log',
+    maxBytes=100*1024*1024,  # 100 MB
+    backupCount=10
+)
+file_handler.setFormatter(logging.Formatter(log_format))
+
+logger = logging.getLogger(__name__)
+logger.addHandler(file_handler)
+
+
+10.2 Application Health Checks
+────────────────────────────────
+
+Add health check endpoint:
+
+@router.get("/health")
+def health_check(db: Session = Depends(get_db)):
+    try:
+        # Check database connectivity
+        db.execute("SELECT 1")
+        
+        # Check Redis (if configured)
+        redis_client.ping()
+        
+        return {
+            "status": "healthy",
+            "timestamp": datetime.utcnow().isoformat(),
+            "database": "connected",
+            "redis": "connected"
+        }
+    except Exception as e:
+        return {
+            "status": "unhealthy",
+            "error": str(e)
+        }, 503
+
+
+10.3 Error Tracking
+─────────────────────
+
+Integrate with Sentry (or similar):
+
+import sentry_sdk
+
+sentry_sdk.init(
+    dsn="https://your-sentry-dsn",
+    traces_sample_rate=0.1,
+    environment="production"
+)
+
+Errors automatically captured and reported.
+
+
+================================================================================
+11. BACKUP & RECOVERY
+================================================================================
+
+11.1 Backup Strategy
+──────────────────────
+
+Daily backups at 2 AM UTC:
+- Database (full dump)
+- Uploaded files (tar archive)
+- Configuration (encrypted)
+- Retention: 30 days rolling
+
+Backup script already created in section 3.5
+
+
+11.2 Restore Procedure
+───────────────────────
+
+# Stop application
+systemctl stop ifscms
+
+# Restore database
+gunzip < /var/backups/ifscms/ifscms_db_20251127_020000.sql.gz \
+  | psql -U ifscms_user -d ifscms_db
+
+# Restore files
+cd /var/ifscms
+tar -xzf /var/backups/ifscms/ifscms_uploads_20251127_020000.tar.gz
+
+# Restart application
+systemctl start ifscms
+
+# Verify
+curl http://localhost:8000/health
+
+
+11.3 Disaster Recovery
+────────────────────────
+
+For complete system failure:
+
+1. Provision new server
+2. Install dependencies
+3. Restore database from backup
+4. Restore files from backup
+5. Update DNS to new server
+6. Verify all endpoints
+7. Monitor error logs
+
+Target RTO: 1 hour
+Target RPO: < 1 hour
+
+
+================================================================================
+12. SCALING FOR PRODUCTION
+================================================================================
+
+12.1 Horizontal Scaling
+──────────────────────────
+
+Multiple application servers behind load balancer:
+
+       ┌─────────────────────┐
+       │  Load Balancer      │
+       │  (nginx/HAProxy)    │
+       └──────────┬──────────┘
+                  │
+       ┌──────────┼──────────┐
+       │          │          │
+    ┌──▼──┐   ┌──▼──┐   ┌──▼──┐
+    │App1 │   │App2 │   │App3 │
+    └──┬──┘   └──┬──┘   └──┬──┘
+       │         │         │
+       └─────────┼─────────┘
+               ┌─▼──────────┐
+               │  Database  │
+               │(PostgreSQL)│
+               └────────────┘
+
+Load balancer configuration (nginx):
+upstream ifscms_backend {
+    server app1.local:8000;
+    server app2.local:8000;
+    server app3.local:8000;
+    
+    keepalive 32;
+}
+
+server {
+    location /api {
+        proxy_pass http://ifscms_backend;
+    }
+}
+
+Scale by adding more app servers.
+
+
+12.2 Database Replication
+──────────────────────────
+
+PostgreSQL streaming replication:
+
+Master (Primary):
+wal_level = replica
+max_wal_senders = 10
+wal_keep_size = 1GB
+
+Standby (Replica):
+standby_mode = 'on'
+recovery_target_timeline = 'latest'
+
+# Promote standby on master failure
+pg_ctl promote -D /var/lib/postgresql/12/main
+
+
+12.3 Redis Clustering
+───────────────────────
+
+For distributed caching:
+
+6 nodes (3 masters, 3 replicas):
+redis-cli --cluster create 127.0.0.1:6379 \
+  127.0.0.1:6380 127.0.0.1:6381 \
+  127.0.0.1:6382 127.0.0.1:6383 \
+  127.0.0.1:6384 --cluster-replicas 1
+
+
+12.4 Container Deployment
+──────────────────────────
+
+Docker image:
+
+FROM python:3.10-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+Docker Compose:
+version: '3.8'
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://user:pass@db/ifscms
+      REDIS_URL: redis://redis:6379
+    
+  db:
+    image: postgres:13
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ifscms
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    
+  redis:
+    image: redis:6-alpine
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:
+
+
+================================================================================
+END OF DEPLOYMENT GUIDE
+================================================================================
+For support: devops@ifscms.com

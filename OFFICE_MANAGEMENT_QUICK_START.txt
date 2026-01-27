@@ -1,0 +1,631 @@
+================================================================================
+OFFICE MANAGEMENT MODULE - QUICK START GUIDE
+================================================================================
+
+Version: 1.0
+Quick Reference for IFS Celeritas Office Management System
+Time to First API Call: 5 minutes
+
+
+================================================================================
+1. WHAT IS OFFICE MANAGEMENT?
+================================================================================
+
+The Office Management module tracks document-related work and daily operations:
+
+1. Document Scanning - Records when received documents are scanned
+2. Document Sharing - Share scanned documents with team members
+3. Task Management - Manage document tasks with deadlines
+4. AI Reminders - Automatic reminders for pending/overdue tasks
+5. Dashboard - Real-time view of office operations
+
+Key Point: Foundation for complete office management system
+
+
+================================================================================
+2. INSTALLATION (5 MINUTES)
+================================================================================
+
+Step 1: Verify Dependencies
+python -m pip install fastapi sqlalchemy pydantic python-jose passlib
+
+Step 2: Verify Files
+Ensure these files exist:
+- models.py (contains DocumentScan, DocumentShare, OfficeManagementTask, AIReminder, OfficeOperationMetrics)
+- schemas.py (contains validation schemas)
+- office_management.py (API router)
+- main.py (FastAPI app with router registered)
+
+Step 3: Start API Server
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+
+Step 4: Verify Running
+Open browser: http://localhost:8000/docs
+Should see Swagger UI with all endpoints
+
+
+================================================================================
+3. AUTHENTICATION (2 MINUTES)
+================================================================================
+
+Get JWT Token:
+
+1. Go to http://localhost:8000/docs
+2. Find "Authentication & Authorization" section
+3. Click POST /auth/token
+4. Click "Try it out"
+5. Enter credentials:
+   - username: admin@ifscms.local
+   - password: admin_password_123
+6. Click "Execute"
+7. Copy the access_token value
+
+Use Token in Requests:
+Authorization: Bearer <your_access_token_here>
+
+
+================================================================================
+4. BASIC WORKFLOW (10 MINUTES)
+================================================================================
+
+Scenario: Scan and share a received document
+
+Step 1: Create Document Scan
+POST /api/v1/office-management/scans
+Body:
+{
+  "receipt_id": 1,
+  "client_id": 1,
+  "scanned_by_user_id": 1,
+  "document_name": "Invoice #001",
+  "document_type": "Invoice",
+  "page_count": 3,
+  "scan_quality": "GOOD"
+}
+Response: Returns scan record with id
+
+
+Step 2: Share Document
+POST /api/v1/office-management/shares
+Body:
+{
+  "scan_id": 1,
+  "receipt_id": 1,
+  "client_id": 1,
+  "shared_by_user_id": 1,
+  "shared_with_user_id": 2,
+  "document_name": "Invoice #001",
+  "document_type": "Invoice",
+  "client_name": "Client Inc",
+  "task_description": "Review and approve",
+  "task_priority": "HIGH",
+  "expected_response_time_hours": 24
+}
+Response: Returns share record with id
+
+
+Step 3: Acknowledge Receipt
+POST /api/v1/office-management/shares/1/acknowledge
+Body:
+{
+  "acknowledgement_notes": "Will review today"
+}
+Response: Share status updated to ACKNOWLEDGED
+
+
+Step 4: Create Task
+POST /api/v1/office-management/tasks
+Body:
+{
+  "share_id": 1,
+  "task_type": "DOCUMENT_REVIEW",
+  "task_title": "Review invoice #001",
+  "task_description": "Validate invoice details",
+  "assigned_to_user_id": 2,
+  "assigned_by_user_id": 1,
+  "priority": "HIGH",
+  "due_date": "2025-01-15T17:00:00"
+}
+Response: Returns task record with task_code
+
+
+Step 5: Complete Task
+POST /api/v1/office-management/tasks/1/complete
+Body:
+{
+  "completion_notes": "Invoice validated and approved",
+  "actual_hours": 1.5
+}
+Response: Task marked as COMPLETED
+
+
+Workflow Complete! Document scanned, shared, reviewed, and completed.
+
+
+================================================================================
+5. COMMON OPERATIONS
+================================================================================
+
+List Scans:
+GET /api/v1/office-management/scans
+GET /api/v1/office-management/scans?client_id=1&status=SCANNED
+
+Get Specific Scan:
+GET /api/v1/office-management/scans/1
+
+List Shares:
+GET /api/v1/office-management/shares
+GET /api/v1/office-management/shares?status=SHARED&shared_with_user_id=2
+
+Get Specific Share:
+GET /api/v1/office-management/shares/1
+
+List Tasks:
+GET /api/v1/office-management/tasks
+GET /api/v1/office-management/tasks?assigned_to_user_id=2&status=IN_PROGRESS
+
+Get Specific Task:
+GET /api/v1/office-management/tasks/1
+
+Get Pending Reminders:
+GET /api/v1/office-management/reminders/pending/2
+
+Get Dashboard:
+GET /api/v1/office-management/dashboard
+
+Get Analytics:
+GET /api/v1/office-management/metrics/analytics?days=7
+
+
+================================================================================
+6. CURL EXAMPLES
+================================================================================
+
+Get Authentication Token:
+curl -X POST "http://localhost:8000/api/v1/auth/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "username=admin@ifscms.local&password=admin_password_123"
+
+Set Token in Variable:
+TOKEN=$(curl -s -X POST "http://localhost:8000/api/v1/auth/token" \
+  -d "username=admin@ifscms.local&password=admin_password_123" \
+  | grep -o '"access_token":"[^"]*' | cut -d'"' -f4)
+
+Create Scan:
+curl -X POST "http://localhost:8000/api/v1/office-management/scans" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "receipt_id": 1,
+    "client_id": 1,
+    "scanned_by_user_id": 1,
+    "document_name": "Invoice #001",
+    "document_type": "Invoice",
+    "page_count": 3
+  }'
+
+List Scans:
+curl -X GET "http://localhost:8000/api/v1/office-management/scans" \
+  -H "Authorization: Bearer $TOKEN"
+
+Get Dashboard:
+curl -X GET "http://localhost:8000/api/v1/office-management/dashboard" \
+  -H "Authorization: Bearer $TOKEN"
+
+
+================================================================================
+7. PYTHON EXAMPLES
+================================================================================
+
+import requests
+
+BASE_URL = "http://localhost:8000/api/v1"
+
+# Authenticate
+response = requests.post(
+    f"{BASE_URL}/auth/token",
+    data={"username": "admin@ifscms.local", "password": "admin_password_123"}
+)
+token = response.json()["access_token"]
+headers = {"Authorization": f"Bearer {token}"}
+
+# Create Scan
+response = requests.post(
+    f"{BASE_URL}/office-management/scans",
+    json={
+        "receipt_id": 1,
+        "client_id": 1,
+        "scanned_by_user_id": 1,
+        "document_name": "Invoice #001",
+        "document_type": "Invoice",
+        "page_count": 3
+    },
+    headers=headers
+)
+print(response.json())
+
+# List Scans
+response = requests.get(
+    f"{BASE_URL}/office-management/scans",
+    headers=headers
+)
+print(response.json())
+
+# Share Document
+response = requests.post(
+    f"{BASE_URL}/office-management/shares",
+    json={
+        "scan_id": 1,
+        "receipt_id": 1,
+        "client_id": 1,
+        "shared_by_user_id": 1,
+        "shared_with_user_id": 2,
+        "document_name": "Invoice #001",
+        "document_type": "Invoice",
+        "client_name": "Client Inc",
+        "task_description": "Review",
+        "task_priority": "HIGH",
+        "expected_response_time_hours": 24
+    },
+    headers=headers
+)
+print(response.json())
+
+# Get Dashboard
+response = requests.get(
+    f"{BASE_URL}/office-management/dashboard",
+    headers=headers
+)
+dashboard = response.json()
+print(f"Pending Tasks: {len(dashboard['pending_tasks'])}")
+print(f"Overdue Tasks: {len(dashboard['overdue_tasks'])}")
+print(f"Late Responses: {len(dashboard['late_responses'])}")
+
+
+================================================================================
+8. API RESPONSE EXAMPLES
+================================================================================
+
+Create Scan Response:
+{
+  "id": 1,
+  "receipt_id": 1,
+  "client_id": 1,
+  "engagement_id": null,
+  "scanned_by_user_id": 1,
+  "document_name": "Invoice #001",
+  "document_type": "Invoice",
+  "scan_date": "2025-01-14T10:30:45.123456",
+  "status": "SCANNED",
+  "page_count": 3,
+  "scan_quality": "GOOD",
+  "ocr_enabled": false,
+  "created_at": "2025-01-14T10:30:45.123456",
+  "updated_at": null
+}
+
+Create Share Response:
+{
+  "id": 1,
+  "scan_id": 1,
+  "receipt_id": 1,
+  "client_id": 1,
+  "shared_date": "2025-01-14T10:35:00.123456",
+  "shared_by_user_id": 1,
+  "shared_with_user_id": 2,
+  "document_name": "Invoice #001",
+  "document_type": "Invoice",
+  "client_name": "Client Inc",
+  "engagement_code": null,
+  "task_description": "Review and approve",
+  "task_priority": "HIGH",
+  "expected_response_date": "2025-01-15T10:35:00.123456",
+  "expected_response_time_hours": 24,
+  "status": "SHARED",
+  "acknowledgement_date": null,
+  "response_date": null,
+  "response_was_late": false,
+  "created_at": "2025-01-14T10:35:00.123456",
+  "updated_at": null
+}
+
+Create Task Response:
+{
+  "id": 1,
+  "task_code": "TASK-2025-00001",
+  "share_id": 1,
+  "client_id": 1,
+  "task_type": "DOCUMENT_REVIEW",
+  "task_title": "Review invoice #001",
+  "task_description": "Validate invoice details",
+  "assigned_to_user_id": 2,
+  "assigned_by_user_id": 1,
+  "assignment_date": "2025-01-14T10:40:00.123456",
+  "due_date": "2025-01-15T17:00:00",
+  "priority": "HIGH",
+  "status": "ASSIGNED",
+  "progress_percentage": 0,
+  "estimated_hours": null,
+  "reminder_count": 0,
+  "escalation_triggered": false,
+  "created_at": "2025-01-14T10:40:00.123456",
+  "updated_at": null
+}
+
+Dashboard Response:
+{
+  "date": "2025-01-14T10:45:00.123456",
+  "metrics": {
+    "id": 1,
+    "metric_date": "2025-01-14T00:00:00",
+    "documents_received_count": 10,
+    "documents_scanned_count": 8,
+    "documents_shared_count": 7,
+    "tasks_created_count": 5,
+    "tasks_completed_count": 3,
+    "tasks_overdue_count": 1,
+    "avg_response_time_hours": 4.5,
+    "on_time_response_percentage": 85.0
+  },
+  "pending_tasks": [...],
+  "overdue_tasks": [...],
+  "late_responses": [...],
+  "recent_scans": [...],
+  "pending_reminders": [...],
+  "task_summary": {
+    "total_tasks": 5,
+    "pending_tasks": 2,
+    "overdue_tasks": 1,
+    "in_progress_tasks": 1,
+    "completed_today": 1,
+    "overdue_by_department": {},
+    "upcoming_due": [...]
+  },
+  "critical_alerts": [],
+  "ai_insights": null
+}
+
+
+================================================================================
+9. STATUS CODES
+================================================================================
+
+200 OK - Request successful
+201 Created - Resource created
+204 No Content - Request successful, no response body
+400 Bad Request - Invalid input
+401 Unauthorized - Not authenticated
+403 Forbidden - Not authorized
+404 Not Found - Resource not found
+422 Unprocessable Entity - Validation error
+500 Internal Server Error - Server error
+
+
+================================================================================
+10. KEY FIELD VALUES
+================================================================================
+
+Document Type Options:
+- Invoice
+- Purchase Order
+- Report
+- Contract
+- Agreement
+- Email
+- Letter
+- Receipt
+- Other
+
+Task Type Options:
+- DOCUMENT_REVIEW
+- DOCUMENT_APPROVAL
+- DOCUMENT_ACTION
+- FOLLOW_UP
+- OTHER
+
+Priority Options:
+- LOW
+- NORMAL
+- HIGH
+- URGENT
+- CRITICAL
+
+Status Options (Tasks):
+- ASSIGNED
+- ACKNOWLEDGED
+- IN_PROGRESS
+- COMPLETED
+- OVERDUE
+- ESCALATED
+- CANCELLED
+
+Status Options (Shares):
+- SHARED
+- ACKNOWLEDGED
+- IN_PROGRESS
+- COMPLETED
+- OVERDUE
+- ESCALATED
+
+Task Category Options:
+- REVIEW
+- APPROVAL
+- ACTION
+- INFORMATION
+- OTHER
+
+Scan Quality Options:
+- EXCELLENT
+- GOOD
+- FAIR
+- POOR
+
+Reminder Type Options:
+- FIRST_REMINDER
+- SECOND_REMINDER
+- ESCALATION
+- URGENT_ALERT
+
+
+================================================================================
+11. PAGINATION EXAMPLES
+================================================================================
+
+Get First 10 Scans:
+GET /api/v1/office-management/scans?skip=0&limit=10
+
+Get Next 10:
+GET /api/v1/office-management/scans?skip=10&limit=10
+
+Get Page 3 (20 items per page):
+GET /api/v1/office-management/scans?skip=40&limit=20
+
+
+================================================================================
+12. FILTERING EXAMPLES
+================================================================================
+
+Get Scans by Client:
+GET /api/v1/office-management/scans?client_id=1
+
+Get Shares by Recipient:
+GET /api/v1/office-management/shares?shared_with_user_id=2
+
+Get Tasks for Specific User:
+GET /api/v1/office-management/tasks?assigned_to_user_id=2
+
+Get Overdue Tasks:
+GET /api/v1/office-management/tasks?show_overdue=true
+
+Get Tasks by Priority:
+GET /api/v1/office-management/tasks?priority=HIGH
+
+Get Tasks by Type:
+GET /api/v1/office-management/tasks?task_type=DOCUMENT_REVIEW
+
+
+================================================================================
+13. TROUBLESHOOTING TIPS
+================================================================================
+
+Issue: "Not authenticated"
+Solution: Include Authorization header with valid JWT token
+
+Issue: "Not found" error
+Solution: Verify resource ID exists (try listing to find valid IDs)
+
+Issue: "Validation error" (422)
+Solution: Check required fields and data types in request body
+
+Issue: Slow responses
+Solution: Use pagination (limit=20), add filters to reduce results
+
+Issue: Can't create share without scan
+Solution: Create DocumentScan first, get its ID, use in shares request
+
+Issue: Task not showing in list
+Solution: Check status filter, verify assigned_to_user_id matches
+
+
+================================================================================
+14. NEXT STEPS
+================================================================================
+
+1. Read OFFICE_MANAGEMENT_API.txt for complete endpoint reference
+2. Review OFFICE_MANAGEMENT_DEPLOYMENT.txt for production setup
+3. Run test_office_management.py to verify all endpoints
+4. Integrate dashboard into frontend application
+5. Set up daily metrics tracking
+6. Configure AI reminder automation
+7. Train staff on new workflow
+
+
+================================================================================
+15. KEY CONCEPTS
+================================================================================
+
+Document Scan:
+Record of when received document was scanned. Each scan can be shared
+with multiple team members.
+
+Document Share:
+Task assignment to team member with deadline and response expectations.
+Multiple shares can come from single scan.
+
+Office Task:
+Work item with deadline and progress tracking. AI monitors and sends
+reminders if overdue.
+
+AI Reminder:
+Automatic notification to team member about pending/overdue tasks.
+System escalates if not completed.
+
+Response Time:
+Hours/days between when task shared and actual completion. System tracks
+actual vs expected to measure efficiency.
+
+Escalation Level:
+0 = No escalation (on track)
+1 = Reminder sent (slightly behind)
+2 = Manager alert (overdue)
+3 = Critical (urgent action needed)
+
+
+================================================================================
+16. QUICK REFERENCE COMMANDS
+================================================================================
+
+Start API:
+uvicorn main:app --reload
+
+Access Swagger Docs:
+http://localhost:8000/docs
+
+Check API Status:
+curl http://localhost:8000/api/v1/status
+
+Login and Get Token:
+curl -X POST http://localhost:8000/api/v1/auth/token \
+  -d "username=admin@ifscms.local&password=admin_password_123"
+
+Test Module (Run Tests):
+pytest test_office_management.py -v
+
+View Database (SQLite):
+sqlite3 ifscms.db ".tables"
+
+
+================================================================================
+17. SUPPORT
+================================================================================
+
+Documentation:
+- API Reference: OFFICE_MANAGEMENT_API.txt
+- Deployment: OFFICE_MANAGEMENT_DEPLOYMENT.txt
+- Tests: test_office_management.py
+
+Code:
+- Router: office_management.py
+- Models: models.py (DocumentScan, DocumentShare, etc.)
+- Schemas: schemas.py (validation)
+
+Questions:
+- Check API documentation for endpoint details
+- Review test file for usage examples
+- Check error messages for specific issues
+
+
+================================================================================
+END OF QUICK START GUIDE
+================================================================================
+
+Ready to Get Started?
+
+1. Run the API server
+2. Open http://localhost:8000/docs
+3. Authenticate
+4. Create your first document scan
+5. Share it with a team member
+6. Track progress on dashboard
+
+Happy document management!
